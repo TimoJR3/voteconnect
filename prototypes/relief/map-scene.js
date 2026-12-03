@@ -95,8 +95,10 @@ const VERTEX = /* glsl */`
 
 const EDGE = /* glsl */`
   float edgeFade(vec2 p) {
+    // Мягкий скруглённый край вместо прямоугольного обреза: макет растворяется в фоне
     vec2 q = abs(p / bounds) * 2.;
-    return 1. - smoothstep(.91, 1., max(q.x, q.y));
+    float e = length(q * vec2(.92, 1.));
+    return 1. - smoothstep(.70, .97, e);
   }
 `;
 

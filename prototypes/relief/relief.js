@@ -171,7 +171,8 @@ export function createRelief(host, opts = {}) {
   // Маяки проектов
   const pillarGeo = new THREE.CylinderGeometry(0.17, 0.17, 1, 16, 1, true).translate(0, 0.5, 0);
   const coreGeo = new THREE.CylinderGeometry(0.05, 0.05, 1, 8, 1, true).translate(0, 0.5, 0);
-  const ringGeo = new THREE.RingGeometry(0.42, 0.62, 40).rotateX(-Math.PI / 2);
+  const ringGeo = new THREE.RingGeometry(0.5, 0.58, 40).rotateX(-Math.PI / 2);   // тонкое кольцо: толстое сверху читалось как «глаз»
+  const BS = o.map ? 1.3 : 1;   // на реальной карте (≈125×115 единиц) маяки крупнее, иначе теряются среди домов
   const capGeo = new THREE.SphereGeometry(0.2, 16, 12);
   const hitGeo = new THREE.CylinderGeometry(0.9, 0.9, 1, 8).translate(0, 0.5, 0);
   const glowMat = (c, a = 1) => new THREE.ShaderMaterial({
@@ -190,7 +191,7 @@ export function createRelief(host, opts = {}) {
     pillar.renderOrder = core.renderOrder = 5; ring.renderOrder = 4;
     ring.position.y = 0.04; hit.userData.id = pr.id;
     const strands = [0, 1, 2].map((k) => { const m = new THREE.Mesh(coreGeo, glowMat('#fff', 1)); m.scale.set(1.9, 0.001, 1.9); m.position.x = (k - 1) * 0.34; m.renderOrder = 6; g.add(m); return m; });
-    g.add(pillar, core, ring, cap, hit); scene.add(g);
+    g.add(pillar, core, ring, cap, hit); g.scale.setScalar(BS); scene.add(g);
     let label = null;
     if (o.labels) {
       label = document.createElement('button');
@@ -375,7 +376,7 @@ export function createRelief(host, opts = {}) {
     let shown = 0;
     for (const b of order) {
       const el = b.label; const top = mode === 'agree' && b.pr.agree ? Math.max(...b.sCur) : b.cur;
-      v3.set(b.g.position.x, b.g.position.y + top + 0.5, b.g.position.z).project(camera);
+      v3.set(b.g.position.x, b.g.position.y + (top + 0.5) * BS, b.g.position.z).project(camera);
       const x = (v3.x * 0.5 + 0.5) * w, y = (-v3.y * 0.5 + 0.5) * h;
       const hasFocus = el === focused;
       const hidden = !hasFocus && (v3.z > 1 || b.delay > 0 || mode === 'ideas' || (mode === 'agree' && !b.pr.agree));
