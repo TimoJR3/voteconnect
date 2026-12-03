@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Махачкала решает — концепция «Рельеф»</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<link rel="preload" href="../../assets/fonts/onest-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="../../assets/js/data.js"></script>
+<script>
+  // в итоговом продукте — отдельный файл theme-init.js
+  (function () { var s = localStorage.getItem('relief-theme'); var d = s ? s === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; document.documentElement.dataset.theme = d ? 'dark' : 'light'; })();
+</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+<a class="skip" href="#budget-app">Перейти к голосованию</a>
+
+<header class="top">
+  <a class="brand" href="#top" aria-label="Махачкала решает, на главную">
+    <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19c4-1 6-6 9-6s5 5 9 6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 13V3" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="3.4" r="2" fill="currentColor"/></svg>
+    <span>Махачкала решает</span>
+  </a>
+  <nav class="top-nav" aria-label="Разделы лендинга">
+    <a href="#how">Как это работает</a>
+    <a href="#admins">Администрациям</a>
+    <a href="#investors">Инвесторам</a>
+  </nav>
+  <div class="top-actions">
+    <button class="icon-btn" id="theme-btn" type="button" aria-label="Переключить тему"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/><g class="i-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></button>
+    <a class="btn btn-quiet" href="#tour">Демо-тур</a>
+  </div>
+</header>
+
+<main id="top">
+  <!-- ============ ЛЕНДИНГ: рельеф и сценарий ============ -->
+  <section class="story" id="story" aria-label="Как устроено участие жителей">
+    <div class="stage" id="stage">
+      <div class="stage-sky" aria-hidden="true"></div>
+      <div class="stage-hint" id="stage-hint" aria-hidden="true">Потяните, чтобы повернуть. Нажмите на столбик, чтобы выбрать проект.</div>
+    </div>
+
+    <div class="steps">
+      <div class="step step-hero" data-step="0">
+        <div class="hero">
+          <p class="hero-place">Махачкала, демо-район</p>
+          <h1>15&nbsp;миллионов рублей на&nbsp;район. Куда их&nbsp;направить, решают жители.</h1>
+          <p class="hero-lead">На карте — восемь проектов, которые предложили соседи. Чем выше столбик, тем больше голосов.</p>
+          <div class="hero-actions">
+            <a class="btn btn-main" href="#budget-app">Выбрать проекты</a>
+            <a class="btn btn-ghost" href="#how">Как это работает</a>
+          </div>
+          <form class="addr" id="addr" role="search">
+            <label for="addr-in">Что рядом с вашим домом</label>
+            <div class="addr-row">
+              <input id="addr-in" list="streets" autocomplete="off" placeholder="Улица или район, например Тарки">
+              <button class="btn btn-small" type="submit">Найти</button>
+            </div>
+            <datalist id="streets"></datalist>
+            <p class="addr-out" id="addr-out" aria-live="polite"></p>
+          </form>
+        </div>
+        <p class="hero-meta"><span id="voters">2 318</span> жителей уже проголосовали. Голосование открыто до 20 декабря.</p>
+      </div>
+
+      <div class="step" data-step="1" id="how">
+        <article class="card">
+          <p class="card-n">Шаг 1 из 3</p>
+          <h2>Соседи предлагают идеи</h2>
+          <p>За месяц пришло <b>126 идей</b>. Сметчики проверили <b>18</b>, на голосование вышли восемь.</p>
+          <p class="card-note">Каждая точка на карте — одна идея жителя.</p>
+        </article>
+      </div>
+
+      <div class="step" data-step="2">
+        <article class="card">
+          <p class="card-n">Шаг 2 из 3</p>
+          <h2>Вы выбираете в&nbsp;пределах 15&nbsp;млн&nbsp;₽</h2>
+          <p>Теперь высота столбика — цена проекта. Отметьте нужные, пока хватает денег.</p>
+          <div class="mini-budget" aria-live="polite">
+            <div class="meter" id="story-meter"><span class="meter-fill"></span></div>
+            <p id="story-sum">Нажмите на столбик на карте, чтобы попробовать.</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="step" data-step="3">
+        <article class="card">
+          <p class="card-n">Шаг 3 из 3</p>
+          <h2>Видно, в&nbsp;чём согласны все</h2>
+          <p>Жители спорят, но кое-что поддерживают и водители, и пешеходы, и семьи. Три нити над проектом — три группы.</p>
+          <ul class="agree" id="agree-list"></ul>
+          <ul class="groups-legend" aria-label="Группы жителей">
+            <li><i class="dot g1"></i>автомобилисты</li><li><i class="dot g2"></i>пешеходы</li><li><i class="dot g3"></i>семьи</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Администрациям ============ -->
+  <section class="admins" id="admins" aria-labelledby="admins-h">
+    <div class="admins-text">
+      <h2 id="admins-h">Администрация получает готовый отчёт для&nbsp;совета</h2>
+      <p>Голоса проверены, повторные отсеяны, итоги разложены по группам жителей. Отчёт выгружается в PDF и CSV.</p>
+      <dl class="facts" id="admin-facts"></dl>
+      <div class="admins-actions">
+        <a class="btn btn-main" href="#report">Открыть пример отчёта</a>
+        <a class="btn btn-ghost" href="#connect">Подключить район</a>
+      </div>
+    </div>
+    <figure class="report" aria-label="Пример отчёта для совета депутатов">
+      <div class="report-sheet">
+        <p class="report-org">Администрация Махачкалы, демо</p>
+        <p class="report-title">Отчёт для совета депутатов. Бюджет района на 2027 год</p>
+        <div class="report-chart" id="report-chart"></div>
+        <p class="report-agree"><b>Поддерживают все группы:</b> навесы и табло на проспекте Расула Гамзатова.</p>
+        <div class="report-foot"><span>Стр. 1 из 4</span><span>PDF · CSV</span></div>
+      </div>
+      <div class="report-sheet behind" aria-hidden="true"></div>
+    </figure>
+  </section>
+
+  <footer class="land-foot">
+    <nav aria-label="Дополнительно">
+      <a id="investors" href="#investors">Инвесторам и фондам</a>
+      <a href="#privacy">Конфиденциальность</a>
+      <a id="tour" href="#tour">Демо-тур за 2 минуты</a>
+      <a href="#app-home">Открыть приложение</a>
+    </nav>
+    <p>Демо: район, проекты, люди и результаты вымышлены.</p>
+  </footer>
+
+  <!-- ============ МАКЕТ ПРИЛОЖЕНИЯ: главная ============ -->
+  <section class="mock" id="app-home" aria-labelledby="mock1-h">
+    <header class="mock-head">
+      <p class="mock-kicker">Макет приложения</p>
+      <h2 id="mock1-h">Главная. Вместо пятнадцати пунктов — пять разделов</h2>
+      <ul class="nav-map" id="nav-map"></ul>
+    </header>
+
+    <div class="app" data-app="home">
+      <div class="app-bar">
+        <span class="app-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19c4-1 6-6 9-6s5 5 9 6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 13V3" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="3.4" r="2" fill="currentColor"/></svg>Демо-район</span>
+        <nav class="app-nav" aria-label="Разделы приложения" data-nav></nav>
+        <div class="app-tools">
+          <button class="icon-btn" type="button" aria-label="Поиск по району"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button>
+          <button class="icon-btn has-badge" type="button" aria-label="Уведомления: 5 новых"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Z"/><path d="M10 21h4"/></svg><b>5</b></button>
+          <span class="avatar" aria-label="Профиль">АД</span>
+        </div>
+      </div>
+
+      <div class="app-body home">
+        <section class="home-hero">
+          <div class="home-hero-map" id="home-map" aria-hidden="true"></div>
+          <div class="home-hero-text">
+            <p class="muted">Добрый вечер. Сейчас в районе</p>
+            <h3>Голосование за бюджет 2027</h3>
+            <p>Осталось <b>17 дней</b>. Вы ещё не выбрали проекты.</p>
+            <div class="meter thin"><span class="meter-fill" style="width:0"></span></div>
+            <a class="btn btn-main" href="#budget-app">Выбрать проекты</a>
+          </div>
+        </section>
+
+        <section class="home-col">
+          <h4>Ваш голос нужен</h4>
+          <ul class="todo" id="todo"></ul>
+        </section>
+
+        <section class="home-col feed-col">
+          <div class="col-head"><h4>Лента района</h4>
+            <div class="seg" role="tablist" aria-label="Фильтр ленты"><button role="tab" aria-selected="true">Для всех</button><button role="tab" aria-selected="false">Новое</button><button role="tab" aria-selected="false">Слепое пятно <span class="pill">4</span></button></div>
+          </div>
+          <div id="feed"></div>
+        </section>
+
+        <section class="home-col">
+          <h4>Скоро</h4>
+          <ul class="events" id="events"></ul>
+          <a class="link" href="#calendar">Все события и поиск участка</a>
+        </section>
+      </div>
+      <nav class="tabbar" aria-label="Разделы приложения" data-nav></nav>
+    </div>
+  </section>
+
+  <!-- ============ МАКЕТ ПРИЛОЖЕНИЯ: голосование ============ -->
+  <section class="mock" id="budget-app" aria-labelledby="mock2-h">
+    <header class="mock-head">
+      <p class="mock-kicker">Макет приложения</p>
+      <h2 id="mock2-h">Голосование за бюджет</h2>
+    </header>
+
+    <div class="app" data-app="budget">
+      <div class="app-bar">
+        <span class="app-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19c4-1 6-6 9-6s5 5 9 6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 13V3" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="3.4" r="2" fill="currentColor"/></svg>Демо-район</span>
+        <nav class="app-nav" aria-label="Разделы приложения" data-nav data-active="decide"></nav>
+        <div class="app-tools"><span class="avatar">АД</span></div>
+      </div>
+      <div class="subnav" role="tablist" aria-label="Раздел «Решения»">
+        <button role="tab" aria-selected="true">Бюджет</button><button role="tab" aria-selected="false">Карта согласия</button><button role="tab" aria-selected="false">Инициативы</button><button role="tab" aria-selected="false">Опросы</button>
+      </div>
+
+      <div class="app-body vote">
+        <div class="vote-map" id="vote-map">
+          <div class="vote-map-hint" aria-hidden="true">Выбранные проекты поднимаются над городом</div>
+        </div>
+        <div class="vote-panel">
+          <div class="vote-tabs seg" role="tablist" aria-label="Вид">
+            <button role="tab" aria-selected="true" data-vt="pick">Выбор</button><button role="tab" aria-selected="false" data-vt="results">Итоги сейчас</button><button role="tab" aria-selected="false" data-vt="last">Прошлый год</button>
+          </div>
+          <div class="vt" data-vt="pick">
+            <div class="purse" aria-live="polite">
+              <p class="purse-left"><span id="left-num">15</span> <span class="purse-unit">млн ₽ осталось</span></p>
+              <p class="purse-sub" id="purse-sub">из 15 млн ₽. Выберите один или несколько проектов.</p>
+              <div class="segbar" id="segbar" aria-hidden="true"></div>
+            </div>
+            <ul class="plist" id="plist"></ul>
+          </div>
+          <div class="vt" data-vt="results" hidden><ul class="results" id="results"></ul><p class="muted small">Итоги обновляются раз в час. Голоса проверены, повторные отсеяны.</p></div>
+          <div class="vt" data-vt="last" hidden><ul class="lastyear" id="lastyear"></ul></div>
+        </div>
+      </div>
+      <div class="vote-bar" id="vote-bar">
+        <div class="vote-bar-sum"><span id="bar-count">Ничего не выбрано</span><div class="meter"><span class="meter-fill" id="bar-fill"></span></div></div>
+        <button class="btn btn-main" id="submit" type="button" disabled>Отдать голос</button>
+      </div>
+      <nav class="tabbar" aria-label="Разделы приложения" data-nav data-active="decide"></nav>
+
+      <div class="receipt" id="receipt" hidden role="dialog" aria-modal="false" aria-labelledby="rc-h">
+        <div class="receipt-card">
+          <h3 id="rc-h">Голос принят</h3>
+          <p class="muted">Код для проверки: <b id="rc-code">7F3-29A</b>. Сохраните его, чтобы найти свой голос в открытом списке.</p>
+          <ul id="rc-list"></ul>
+          <div class="receipt-actions"><button class="btn btn-ghost" id="rc-close" type="button">Изменить выбор</button><a class="btn btn-main" href="#app-home">На главную</a></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
