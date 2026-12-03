@@ -989,6 +989,11 @@
   /* Карта переезжает в новый слот после render(), сохраняя камеру и контекст WebGL. */
   const mapPhone = matchMedia("(max-width: 860px)");
   const budgetMaps = new Map();
+  const projectPreviews = {
+    b2: { place: "Тарки", title: "Вечерний автобус", text: "Предпросмотр вечернего рейса" },
+    b3: { place: "Берег Ак-Гёля", title: "Освещение у Ак-Гёля", text: "Предпросмотр дорожки с фонарями" }
+  };
+  let budgetPreview = null;
   let districtDrawing, districtView;
   const localDrawing = () => import("../relief/svg-map.js");
   function mountDistrictMap() {
@@ -1019,12 +1024,17 @@
     }
     if (index < 0) S.pb.picks.push(id);
     else S.pb.picks.splice(index, 1);
+    budgetPreview = index < 0 && Object.hasOwn(projectPreviews, id) ? id : null;
     save();
-    const y = scrollY;
+    const y = scrollY, fromMap = control?.closest("#budget-map");
     render();
     scrollTo(0, y);
-    const focus = control?.isConnected ? control : $("[data-pick-pb='" + CSS.escape(id) + "']");
+    const focus = (budgetPreview && fromMap ? $(".budget-preview-back", fromMap) : control?.isConnected && control)
+      || $("[data-pick-pb='" + CSS.escape(id) + "']");
     focus?.focus({ preventScroll: true });
+    if (budgetPreview && mapPhone.matches) {
+      $("#budget-map-slot")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    }
   }
 
   function canUseWebGL() {
@@ -1047,11 +1057,15 @@
         const [{ createRelief }, { loadTerrain }] = await Promise.all([
           import("../relief/relief.js"), import("../relief/terrain.js")
         ]);
-        const map = await loadTerrain(mobile);
-        view.scene = createRelief(frame, { projects: B.projects, map, mobile, maxLabels: mobile ? 3 : 6, onPick });
+        view.map = await loadTerrain(mobile);
+        view.scene = createRelief(frame, { projects: B.projects, map: view.map, mobile, maxLabels: mobile ? 3 : 6, onPick });
         view.scene.setMode("budget");
-        view.scene.setView(mobile ? { x: 129, y: 121, z: -30 } : { x: 114, y: 104, z: -59 }, { x: 5, y: 2, z: 7 }, true);
-      } catch (error) { frame.replaceChildren(); }
+        view.scene.setView(view.overview, { x: 5, y: 2, z: 7 }, true);
+      } catch (error) {
+        view.map = null;
+        view.scene = null;
+        frame.replaceChildren();
+      }
     }
     if (!view.scene) {
       try {
@@ -1068,6 +1082,69 @@
     syncBudgetMap(view);
   }
 
+  function closeBudgetPreview(restoreFocus = false) {
+    if (!budgetPreview) return;
+    budgetPreview = null;
+    budgetMaps.forEach(syncBudgetPreview);
+    if (restoreFocus) $("#budget-map")?.focus({ preventScroll: true });
+  }
+
+  function syncBudgetPreview(view) {
+    const { frame, scene } = view;
+    const id = frame.isConnected ? budgetPreview : null;
+    if (!scene || view.previewId === id) return;
+    // Keep an asynchronous preview from opening after the resident has moved on.
+    const call = ++view.previewCall;
+    view.previewId = id;
+    const wasOpen = Boolean(frame.dataset.preview);
+    const mapWasFocused = frame.contains(document.activeElement);
+    $(".budget-preview", frame)?.remove();
+    delete frame.dataset.preview;
+    if (!id) {
+      if (wasOpen) {
+        scene.focus?.(null);
+        scene.setPreview?.(null);
+        scene.setView?.(view.overview, { x: 5, y: 2, z: 7 });
+      }
+      return;
+    }
+
+    const info = projectPreviews[id];
+    const caption = document.createElement("div");
+    caption.className = "budget-preview";
+    caption.innerHTML = `<button type="button" class="btn small budget-preview-back">${ic("close")} Общий план</button>
+      <div class="budget-preview-copy" role="status">
+        <p class="budget-preview-place">${esc(info.place)}</p>
+        <p class="budget-preview-title">${esc(info.title)}</p>
+        <p class="budget-preview-text">${esc(info.text)}</p>
+      </div>`;
+    const back = $(".budget-preview-back", caption);
+    back.addEventListener("click", () => closeBudgetPreview(true));
+    frame.append(caption);
+    frame.dataset.preview = id;
+    if (mapWasFocused) back.focus({ preventScroll: true });
+
+    if (!view.map) {
+      scene.focus(id);
+      return;
+    }
+    if (wasOpen) scene.setPreview(null);
+    const zoomToLocation = () => {
+      const { x, z } = view.map.places[id], y = view.map.height(x, z);
+      scene.setView({ x: x + 7, y: y + 9, z: z - 7 }, { x, y, z });
+    };
+    import("../relief/project-preview.js").then(({ createProjectPreview }) => {
+      if (view.previewCall !== call || !frame.isConnected || budgetPreview !== id) return;
+      if (!view.effects.has(id)) view.effects.set(id, createProjectPreview(id, view.map, view.mobile));
+      const effect = view.effects.get(id);
+      if (effect) scene.setPreview(effect);
+      else zoomToLocation();
+    }).catch(() => {
+      if (view.previewCall !== call || budgetPreview !== id) return;
+      zoomToLocation();
+    });
+  }
+
   function syncBudgetMap(view) {
     view.scene?.setTheme?.(theme());
     view.scene?.setSelected(S.pb.picks);
@@ -1077,6 +1154,7 @@
       pin.setAttribute("aria-pressed", String(S.pb.picks.includes(pin.dataset.id)));
       pin.tabIndex = locked ? -1 : 0;
     }
+    syncBudgetPreview(view);
   }
 
   function mountBudgetMap() {
@@ -1088,7 +1166,9 @@
       const frame = document.createElement("div");
       frame.className = "relief-map budget-map";
       frame.id = "budget-map";
-      view = { frame, scene: null };
+      frame.tabIndex = -1;
+      const overview = mobile ? { x: 129, y: 121, z: -30 } : { x: 114, y: 104, z: -59 };
+      view = { frame, scene: null, map: null, mobile, overview, previewId: null, previewCall: 0, effects: new Map() };
       budgetMaps.set(mobile, view);
       void loadBudgetMap(view, mobile);
     }
@@ -1432,6 +1512,7 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openSearch(); }
     if (e.key === "Escape") {
       if (headerMenu.open) { headerMenu.open = false; $("summary", headerMenu).focus(); }
+      else if (!$(".layer") && tourStep < 0) closeBudgetPreview(true);
       closeLayers(); if (tourStep >= 0) endTour();
     }
     const modal = $(".modal-bg .modal");   // фокус не уходит из открытого окна за его пределы
@@ -1481,6 +1562,7 @@
     $("#onboard").hidden = true; document.body.classList.remove("ob-mode"); closeLayers(); refreshShell();
     let [route, arg] = (location.hash.replace(/^#\/?/, "") || "feed").split("/");
     if (!Object.prototype.hasOwnProperty.call(views, route)) route = "feed";   // не пускаем «toString», «__proto__» и т. п.
+    if (route !== "budget" || pbTab !== "vote" || S.pb.submitted) closeBudgetPreview();
     if (route === "compass" && arg === "retake" && lastRoute.indexOf("compass") !== 0) cq = 0;
     if (route !== "initiatives" && editorHandle) { editorHandle.destroy(); editorHandle = null; initForm = false; }
     const main = $("#main");

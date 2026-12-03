@@ -742,8 +742,36 @@ html[data-size="lg"] body { zoom: 1.15; }   /* «Крупный шрифт» в 
   position: sticky; top: calc(var(--header-height) + 12px); overflow: hidden;
   background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
 }
-.budget-map-slot { position: relative; height: clamp(400px, min(43vw, 72vh), 650px); background: var(--sky); }
+.budget-map-slot { position: relative; height: clamp(400px, min(43vw, 72vh), 650px); background: var(--sky); scroll-margin-top: calc(var(--header-height) + 10px); }
 .budget-map { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center; color: var(--muted); }
+.budget-map::before {
+  content: ""; position: absolute; inset: 0; background: #101923;
+  opacity: 0; transition: opacity .65s ease; pointer-events: none;
+}
+.budget-map[data-preview="b3"]::before { opacity: 1; }
+.budget-preview {
+  position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  background: linear-gradient(180deg, #0b111945, transparent 28%);
+  animation: fade .28s ease-out;
+}
+.budget-preview-back {
+  position: absolute; top: 14px; right: 14px; pointer-events: auto;
+  min-height: 44px; padding-inline: 14px;
+  color: #e8edf2; background: #101923ed; border-color: #687381;
+}
+.budget-preview-back:hover { background: #223043; border-color: #9eacba; }
+.budget-preview-back:focus-visible { outline-color: #6fe3d2; }
+.budget-preview-copy {
+  position: absolute; top: 14px; left: 14px; max-width: min(390px, calc(100% - 160px));
+  padding: 11px 15px 13px; border: 1px solid #536474; border-radius: 12px;
+  background: #101923eb; color: #e8edf2;
+}
+.budget-preview-copy p { margin: 0; }
+.budget-preview-place { font-size: 12px; font-weight: 600; color: #a9ddd5; }
+.budget-preview-title { font: 400 clamp(22px, 2.4vw, 34px)/1.08 var(--serif); }
+.budget-preview-text { padding-top: 5px; font-size: 13px; line-height: 1.35; color: #b7c5d1; }
+.budget-map[data-preview="b3"] .budget-preview-place { color: #ffcf8f; }
+.budget-map[data-preview] .budget-svg .fb-toponym { display: none; }
 .map-credit { padding: 5px 10px 6px; color: var(--muted); font-size: 11px; }
 .map-credit a { color: inherit; }
 .budget-panel { min-width: 0; }
@@ -828,6 +856,8 @@ html[data-size="lg"] body { zoom: 1.15; }   /* «Крупный шрифт» в 
   .district-drawing { inset: -30% 0 -29%; }
   .budget-map-card { position: static; border-radius: 14px; }
   .budget-map-slot { height: 330px; }
+  .budget-preview { background: linear-gradient(0deg, #0b11195c, transparent 37%); }
+  .budget-preview-copy { top: auto; bottom: 12px; max-width: calc(100% - 28px); padding: 8px 12px 10px; }
   .main[data-route="budget"] { padding-top: 11px; }
   .main[data-route="budget"] .page-head { margin-bottom: 12px; }
   .main[data-route="budget"] .page-head h1 { font-size: 27px; }

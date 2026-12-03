@@ -28,6 +28,8 @@ export async function svgMap(host, { projects, onPick } = {}) {
     });
   }
   host.append(svg);
+  const overview = svg.getAttribute("viewBox");
+  const [left, top, width, height] = overview.split(/\s+/).map(Number);
   return {
     setSelected(ids) {
       for (const pin of markers) {
@@ -35,6 +37,18 @@ export async function svgMap(host, { projects, onPick } = {}) {
         pin.classList.toggle("is-sel", selected);
         if (pin.getAttribute("role") === "button") pin.setAttribute("aria-pressed", String(selected));
       }
+    },
+    focus(id) {
+      const pin = markers.find(marker => marker.dataset.id === id);
+      if (!pin) {
+        svg.setAttribute("viewBox", overview);
+        return;
+      }
+      const { e: x, f: z } = pin.transform.baseVal.getItem(0).matrix;
+      const range = 22;
+      const west = Math.max(left, Math.min(left + width - range, x - range / 2));
+      const north = Math.max(top, Math.min(top + height - range, z - range / 2));
+      svg.setAttribute("viewBox", `${west} ${north} ${range} ${range}`);
     }
   };
 }

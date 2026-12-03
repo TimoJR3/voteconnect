@@ -21,6 +21,7 @@ const THEMES = {
   },
 };
 const col = (h) => new THREE.Color(h);
+const landscapeColours = ['land', 'shadow', 'contour', 'grid', 'sea', 'seaDeep', 'seaLine', 'lake', 'building'];
 
 const GLSL_COMMON = /* glsl */`
   float coastX(float z){ return 18.0+0.32*z+2.2*sin(z*0.11)+1.1*sin(z*0.29+1.3); }
@@ -225,6 +226,9 @@ export function createRelief(host, opts = {}) {
 
   // ---------- состояние ----------
   let mode = 'votes', selected = new Set(), hoverId = null, ideasA = 0, ideasT = 0;
+  let preview = null, previewTime = 0, evening = 0, themeName = 'light';
+  const nightColours = Object.fromEntries(landscapeColours.map(key => [key, col(THEMES.dark[key])]));
+  const landscapeMix = Object.fromEntries(landscapeColours.map(key => [key, new THREE.Color()]));
   const maxVotes = Math.max(...o.projects.map((p) => p.votes)), maxCost = Math.max(...o.projects.map((p) => p.cost));
   const view = { pos: new THREE.Vector3(60, 40, -60), tgt: new THREE.Vector3(0, 0, 0) };
   const curPos = view.pos.clone(), curTgt = view.tgt.clone();
@@ -232,10 +236,24 @@ export function createRelief(host, opts = {}) {
   const t0 = performance.now();
   let yaw = 0, pitch = 0, yawT = 0, pitchT = 0, last = t0, visible = false, raf = 0;
 
+  function applyLandscape() {
+    const T = THEMES[themeName];
+    if (evening > 0 && themeName === 'light') {
+      for (const key of landscapeColours) landscapeMix[key].set(T[key]).lerp(nightColours[key], evening);
+      setLandscapeTheme({ ...T, ...landscapeMix }, true);
+    } else {
+      setLandscapeTheme(T, themeName === 'dark');
+    }
+    const light = themeName === 'dark' ? 1 : evening;
+    sun.intensity = THREE.MathUtils.lerp(1.5, 0.5, light);
+    hemi.intensity = THREE.MathUtils.lerp(1.25, 0.9, light);
+  }
+
   function setTheme(name) {
+    themeName = name;
     const T = THEMES[name];
-    setLandscapeTheme(T, name === 'dark');
-    hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); sun.intensity = name === 'dark' ? 0.5 : 1.5; hemi.intensity = name === 'dark' ? 0.9 : 1.25;
+    applyLandscape();
+    hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]);
     iUni.uCol.value.set(T.dot); iUni.uHot.value.set(T.dotHot);
     promMaterial.color.set(T.glow);
     const blend = T.additive ? THREE.AdditiveBlending : THREE.NormalBlending;
@@ -269,6 +287,20 @@ export function createRelief(host, opts = {}) {
     if (immediate || reduced()) { curPos.copy(pos); curTgt.copy(tgt); curShift.copy(shift); }
     kick();
   }
+  function setPreview(effect) {
+    if (preview) scene.remove(preview.group);
+    preview = effect;
+    previewTime = 0;
+    labelLayer.hidden = Boolean(effect);
+    for (const { g } of beacons) g.visible = !effect;
+    if (effect) {
+      effect.update(reduced() ? 4 : 0);
+      scene.add(effect.group);
+      yawT = pitchT = 0;
+      setView(effect.position, effect.target);
+    }
+    kick();
+  }
   function intro() {
     if (reduced()) { beacons.forEach((b) => { b.cur = b.tgt; b.ci = b.ti; }); return; }
     beacons.forEach((b, i) => { b.cur = 0; b.delay = 0.5 + i * 0.14; });
@@ -277,6 +309,7 @@ export function createRelief(host, opts = {}) {
   // ---------- взаимодействие ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function pickAt(cx, cy) {
+    if (preview) return null;
     const r = canvas.getBoundingClientRect(); ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera); const hit = ray.intersectObjects(beacons.map((b) => b.hit), false)[0];
     return hit ? hit.object.userData.id : null;
@@ -320,7 +353,7 @@ export function createRelief(host, opts = {}) {
   function frame(now) {
     raf = 0;
     const dt = Math.min(0.25, (now - last) / 1000); last = now; const t = (now - t0) / 1000;
-    const rm = reduced(), k = rm ? 1 : 1 - Math.exp(-dt * 3.2), kc = rm ? 1 : 1 - Math.exp(-dt * 2.2);
+    const rm = reduced(), k = rm ? 1 : 1 - Math.exp(-dt * 3.2), kc = rm ? 1 : 1 - Math.exp(-dt * (preview ? 4.8 : 2.2));
     let busy = false;
     yaw += (yawT - yaw) * k; pitch += (pitchT - pitch) * k;
     curPos.lerp(view.pos, kc); curTgt.lerp(view.tgt, kc); curShift.lerp(shift, kc);
@@ -337,7 +370,20 @@ export function createRelief(host, opts = {}) {
 
     ideasA += (ideasT - ideasA) * k; iUni.uA.value = ideasA; ideas.visible = ideasA > 0.01; if (Math.abs(ideasT - ideasA) > 0.005) busy = true;
     const promOn = (mode === 'budget' || mode === 'cost') && selected.has('b8') ? 0.9 : 0;
-    promMaterial.opacity += (promOn - promMaterial.opacity) * k; if (Math.abs(promOn - promMaterial.opacity) > 0.01) busy = true;
+    const promTarget = preview ? 0 : promOn;
+    promMaterial.opacity += (promTarget - promMaterial.opacity) * k; if (Math.abs(promTarget - promMaterial.opacity) > 0.01) busy = true;
+
+    const newEvening = preview?.night ? 1 : 0;
+    if (evening !== newEvening) {
+      evening += (newEvening - evening) * k;
+      if (Math.abs(newEvening - evening) < 0.01) evening = newEvening;
+      applyLandscape();
+      busy ||= evening !== newEvening;
+    }
+    if (preview) {
+      previewTime = rm ? 4 : previewTime + dt;
+      busy = preview.update(previewTime) || busy;
+    }
 
     for (const b of beacons) {
       if (b.delay > 0) { b.delay -= dt; busy = true; continue; }
@@ -352,7 +398,7 @@ export function createRelief(host, opts = {}) {
       b.strands.forEach((s, j) => { b.sCur[j] += (b.sTgt[j] - b.sCur[j]) * k; if (Math.abs(b.sTgt[j] - b.sCur[j]) > 0.01) busy = true; s.scale.y = Math.max(0.001, b.sCur[j]); s.visible = b.sCur[j] > 0.02; });
     }
     renderer.render(scene, camera);
-    if (o.labels) placeLabels();
+    if (o.labels && !preview) placeLabels();
     if (busy && visible && !document.hidden) raf = requestAnimationFrame(frame);
   }
 
@@ -405,5 +451,5 @@ export function createRelief(host, opts = {}) {
 
   setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   targets(); resize(); kick();
-  return { setTheme, setMode, setSelected, setHover, setView, intro, kick, camera, get mode() { return mode; } };
+  return { setTheme, setMode, setSelected, setHover, setView, setPreview, intro, kick, camera, get mode() { return mode; } };
 }

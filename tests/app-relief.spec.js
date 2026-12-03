@@ -58,3 +58,33 @@ test("Кнопка проекта и маяк на WebGL-карте обновл
   await expect(row).toHaveAttribute("aria-pressed", initial === "true" ? "false" : "true");
   await expect(meter).not.toHaveText("13,2");
 });
+
+test("Выбор освещения Ак-Гёля запускает предпросмотр, а возврат сохраняет выбор", async ({ page }) => {
+  await page.goto("/app.html?demo=1#/budget");
+  const map = page.locator("#budget-map[data-relief-source=osm]");
+  await expect(map.locator("canvas")).toBeVisible();
+  await page.locator("[data-pick-pb=b3]").click();
+  await expect(page.locator("#pbMeter .purse-value")).toHaveText("10,8");
+  await expect(map).toHaveAttribute("data-preview", "b3");
+  await expect(map.getByText("Освещение у Ак-Гёля", { exact: true })).toBeVisible();
+  await expect(map.locator(".relief-labels")).toBeHidden();
+  await map.getByRole("button", { name: "Общий план" }).click();
+  await expect(map).not.toHaveAttribute("data-preview", "b3");
+  await expect(page.locator("[data-pick-pb=b3]")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("При сокращённом движении проект автобуса показывает крупный план на SVG", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app.html?demo=1#/budget");
+  const map = page.locator("#budget-map[data-relief-source=svg]");
+  const svg = map.locator(".budget-svg > svg");
+  await expect(svg).toBeVisible();
+  const overview = await svg.getAttribute("viewBox");
+  await page.locator("[data-pick-pb=b2]").click();
+  await expect(map).toHaveAttribute("data-preview", "b2");
+  await expect(svg).not.toHaveAttribute("viewBox", overview);
+  await expect(map.locator("canvas")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(svg).toHaveAttribute("viewBox", overview);
+  await expect(page.locator("#pbMeter .purse-value")).toHaveText("11,6");
+});
