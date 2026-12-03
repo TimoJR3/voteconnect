@@ -6,7 +6,7 @@
 Наверху ленты — не самое громкое, а то, что поддерживают люди с разными взглядами.
 
 - Сайт: https://timojr3.github.io/voteconnect/
-- Демо-тур (2 минуты, без регистрации): https://timojr3.github.io/voteconnect/app.html?demo=1&tour=1
+- Демо-тур (2 минуты, без регистрации): https://timojr3.github.io/voteconnect/app.html?demo=1&tour=1#/budget — начинается с 3D-карты Махачкалы
 - Для инвесторов: https://timojr3.github.io/voteconnect/investors.html
 - Приложение: https://timojr3.github.io/voteconnect/app.html — открывается на телефоне и ставится на главный экран
 
