@@ -1,10 +1,10 @@
 /* «Рельеф» — концепция VoteConnect. Шрифты локальные. */
-@font-face { font-family: 'Onest'; font-weight: 400 800; font-display: swap; src: url(../../assets/fonts/onest-cyrillic.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
-@font-face { font-family: 'Onest'; font-weight: 400 800; font-display: swap; src: url(../../assets/fonts/onest-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
-@font-face { font-family: 'PT Serif'; font-weight: 400; font-display: swap; src: url(../../assets/fonts/ptserif-cyrillic-n400.woff2) format('woff2'); unicode-range: U+0400-045F; }
-@font-face { font-family: 'PT Serif'; font-weight: 400; font-display: swap; src: url(../../assets/fonts/ptserif-latin-n400.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
-@font-face { font-family: 'PT Serif'; font-style: italic; font-weight: 400; font-display: swap; src: url(../../assets/fonts/ptserif-cyrillic-i400.woff2) format('woff2'); unicode-range: U+0400-045F; }
-@font-face { font-family: 'PT Serif'; font-style: italic; font-weight: 400; font-display: swap; src: url(../../assets/fonts/ptserif-latin-i400.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
+@font-face { font-family: 'Onest'; font-weight: 400 800; font-display: swap; src: url(../fonts/onest-cyrillic.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Onest'; font-weight: 400 800; font-display: swap; src: url(../fonts/onest-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: 'PT Serif'; font-weight: 400; font-display: swap; src: url(../fonts/ptserif-cyrillic-n400.woff2) format('woff2'); unicode-range: U+0400-045F; }
+@font-face { font-family: 'PT Serif'; font-weight: 400; font-display: swap; src: url(../fonts/ptserif-latin-n400.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
+@font-face { font-family: 'PT Serif'; font-style: italic; font-weight: 400; font-display: swap; src: url(../fonts/ptserif-cyrillic-i400.woff2) format('woff2'); unicode-range: U+0400-045F; }
+@font-face { font-family: 'PT Serif'; font-style: italic; font-weight: 400; font-display: swap; src: url(../fonts/ptserif-latin-i400.woff2) format('woff2'); unicode-range: U+0000-00FF, U+2000-206F; }
 
 :root {
   --bg: #f3f1eb; --surface: #fbfaf7; --surface-2: #ece9e1; --ink: #16202a; --muted: #55606a; --line: #d8d3c8;
@@ -376,3 +376,9 @@ h1 { font: 400 clamp(36px, 4.6vw, 64px)/1.06 var(--serif); letter-spacing: -.015
 .vote-panel, .home-col, .app-body > * { min-width: 0; }
 .app-body.vote { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 @media (max-width: 720px) { .app-body.vote { grid-template-columns: minmax(0, 1fr); } body { overflow-x: hidden; } }
+
+/* ---------- Главная сайта: переходы в приложение ---------- */
+.addr-go { display: inline-block; margin-top: 6px; font-weight: 600; font-size: 14px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.addr-go[hidden] { display: none; }
+.mini-budget #story-go { margin-top: 12px; }
+.land-foot a { color: inherit; }

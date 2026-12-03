@@ -91,6 +91,7 @@ test.describe("Утечка данных", () => {
     await page.goto("/index.html");
     await page.fill('input[name="addr"]', "Садовая 14");
     await page.click('.lp-find button[type="submit"]');
+    await page.click("#addr-go");
     await expect(page.locator("#obStreet")).toHaveValue("Садовая 14");
     expect(new URL(page.url()).search).toBe("");
   });
@@ -321,6 +322,7 @@ test.describe("Найдено контрольным аудитом", () => {
     await page.goto("/index.html");
     await page.fill('input[name="addr"]', "Садовая 14");
     await page.click('.lp-find button[type="submit"]');
+    await page.click("#addr-go");
     await expect(page.locator("#obStreet")).toHaveValue("Садовая 14");
     expect(reqs.map((r) => decodeURIComponent(r.url)).filter((u) => u.includes("Садовая") || u.includes("addr="))).toEqual([]);
     const sw = require("fs").readFileSync(require("path").join(__dirname, "..", "sw.js"), "utf8");

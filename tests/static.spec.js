@@ -5,7 +5,10 @@ const fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const PAGES = ["index.html", "app.html", "investors.html", "privacy.html"];
-const OWN_JS = ["assets/js/app.js", "assets/js/data.js", "assets/js/icons.js", "assets/js/sanitize.js", "assets/js/landing.js", "assets/js/docs.js", "sw.js"];
+const OWN_JS = ["assets/js/app.js", "assets/js/data.js", "assets/js/icons.js", "assets/js/sanitize.js", "assets/js/docs.js", "sw.js"];
+// Главная «Рельеф»: 3D-карта грузит свои файлы (data/*.bin, fallback.svg) с того же сайта, поэтому её не проверяем в SEC-23
+const RELIEF_JS = ["assets/relief/landing.js", "assets/relief/relief.js", "assets/relief/map-scene.js", "assets/relief/map-data.js",
+  "assets/relief/terrain.js", "assets/relief/procedural.js", "assets/relief/theme-init.js"];
 
 function repoFiles(dir = ROOT, out = []) {
   for (const name of fs.readdirSync(dir)) {
@@ -23,13 +26,13 @@ test("SEC-21 Нет встроенных скриптов и обработчи�
     expect(html.match(/<script(?![^>]*\bsrc=)[^>]*>/gi), `${f}: встроенный <script>`).toBeNull();
     expect(html.match(/\son[a-z]+\s*=/gi), `${f}: обработчик on*=`).toBeNull();
   }
-  for (const f of OWN_JS) {
+  for (const f of [...OWN_JS, ...RELIEF_JS]) {
     expect(read(f).match(/\son(error|load|click|mouse\w+|focus|input)\s*=\s*["']/gi), `${f}: обработчик в шаблоне`).toBeNull();
   }
 });
 
 test("SEC-22 Страницы не подключают ресурсы со сторонних серверов", () => {
-  for (const f of [...PAGES, "assets/css/style.css", "assets/css/fonts.css", ...OWN_JS]) {
+  for (const f of [...PAGES, "assets/css/style.css", "assets/css/fonts.css", "assets/relief/style.css", ...OWN_JS, ...RELIEF_JS]) {
     const src = read(f);
     const refs = [
       ...src.matchAll(/<(?:script|img|iframe|source|video|audio)[^>]+src=["'](https?:)?\/\/[^"']+/gi),

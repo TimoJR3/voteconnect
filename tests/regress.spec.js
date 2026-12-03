@@ -65,7 +65,7 @@ test.describe("Регрессии", () => {
   test("REG-05 Адрес с главной после демо-тура начинает настоящую регистрацию", async ({ page }) => {
     await demo(page);
     await page.goto("/index.html");
-    await page.fill('input[name="addr"]', "Лесная, 3"); await page.click('.lp-find button[type="submit"]');
+    await page.fill('input[name="addr"]', "Лесная, 3"); await page.click('.lp-find button[type="submit"]'); await page.click("#addr-go");
     await expect(page.locator("#obStreet")).toHaveValue("Лесная, 3");
   });
 
@@ -116,15 +116,12 @@ test.describe("Регрессии", () => {
     const errors = watchErrors(page);
     await page.goto("/index.html");
     await expect(page).toHaveTitle(/Махачкала решает/);
-    await expect(page.locator('#pbList [data-id="b3"]')).toContainText("Ак-Гёль");
-    await page.click('.s-proj[data-id="b2"]');                      // b1 и b3 выбраны по умолчанию
-    await expect(page.locator("#pbSum")).toContainText("9,4 из 15");
-    await page.click('.s-proj[data-id="b7"]');                      // 9,4 + 5,6 — ровно весь бюджет
-    await expect(page.locator("#pbSum")).toContainText("15 из 15");
-    await page.click('.s-proj[data-id="b4"]', { force: true });     // помечен «не помещается»: нажатие объясняет, корзина не меняется
-    await expect(page.locator("#pbSum")).toContainText("15 из 15");
-    await expect(page.locator("#pbNote")).toContainText("Не помещается");
-    await page.click("#pbGo");
+    await page.waitForFunction(() => window.__relief);
+    // Столбики на карте выбирают проекты; в тесте вызываем тот же обработчик, что и нажатие на столбик
+    await page.evaluate(() => ["b1", "b2", "b3", "b7", "b4"].forEach((id) => window.__relief.toggle(id)));   // b4 уже не помещается в 15 млн
+    await expect(page.locator("#story-sum")).toContainText("на 15 млн ₽");
+    await expect(page.locator("#story-go")).toContainText("(4)");
+    await page.locator("#story-go").click({ force: true });
     await page.waitForURL(/app.html/);
     await page.evaluate(() => (location.hash = "#/budget"));
     await expect(page.locator("#main .page-head .sub")).toContainText("Демо-бюджет Махачкалы на 2027 год");

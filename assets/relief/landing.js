@@ -41,7 +41,8 @@ function flashOver(id) {
 const reliefs = [];
 $('#theme-btn').addEventListener('click', () => {
   const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = t; localStorage.setItem('relief-theme', t);
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('vc-theme', t); } catch (e) { /* приватный режим */ }
   reliefs.forEach((r) => r.setTheme(t));
 });
 
@@ -57,7 +58,7 @@ const [createRelief, map] = GL ? await Promise.all([
   loadTerrain(mobileQ.matches).catch(() => null),
 ]) : [null, null];
 let fallbackSVG;
-function getFallback() { return fallbackSVG ??= fetch('fallback.svg').then(r => r.text()); }
+function getFallback() { return fallbackSVG ??= fetch(new URL('fallback.svg', import.meta.url)).then(r => r.text()); }
 async function mountFallback(host, onPin) {
   const wrap = document.createElement('div'); wrap.className = 'fallback'; wrap.innerHTML = await getFallback(); host.appendChild(wrap);
   host.dataset.reliefSource = 'svg';
@@ -162,19 +163,33 @@ onScroll();
 // поиск адреса
 const STREETS = [['проспект Акушинского', 'b1'], ['Тарки', 'b2'], ['озеро Ак-Гёль', 'b3'], ['проспект Расула Гамзатова', 'b4'], ['центр города', 'b6'], ['проспект Петра Первого', 'b7'], ['Редукторный посёлок', 'b5'], ['набережная Каспия', 'b8']];
 $('#streets').innerHTML = STREETS.map(([s]) => `<option value="${s}">`).join('');
+// Адрес ищется на карте прямо здесь; ссылка «Продолжить с этим адресом» открывает приложение,
+// и оно подставит адрес в регистрацию (через sessionStorage, как раньше на главной).
 $('#addr').addEventListener('submit', (e) => {
   e.preventDefault();
-  const q = $('#addr-in').value.trim().toLowerCase(); const out = $('#addr-out');
-  const hit = q && STREETS.find(([s]) => s.toLowerCase().includes(q) || q.includes(s.toLowerCase().replace('проспект ', '')));
-  if (!hit) { out.textContent = 'Такого места в демо-районе нет. Попробуйте «Тарки» или «проспект Акушинского».'; return; }
+  const raw = $('#addr-in').value.trim().slice(0, 80), q = raw.toLowerCase(); const out = $('#addr-out'), go = $('#addr-go');
+  if (!raw) { out.textContent = 'Введите улицу или район.'; go.hidden = true; $('#addr-in').focus(); return; }
+  try { sessionStorage.setItem('vc-addr', raw); } catch (err) { /* приватный режим */ }
+  go.hidden = false;
+  const hit = STREETS.find(([s]) => s.toLowerCase().includes(q) || q.includes(s.toLowerCase().replace('проспект ', '')));
+  if (!hit) { out.textContent = 'Рядом с этим адресом в демо пока нет проектов. В приложении можно предложить свой.'; return; }
   const p = byId[hit[1]], pl = (map?.places ?? PLACES)[p.id];
-  out.textContent = `Рядом с вами: ${p.title.toLowerCase().startsWith('бесплатные') ? p.title : p.title}. ${mln(p.cost)} млн ₽, ${nf(p.votes)} голосов.`;
+  out.textContent = `Рядом с вами: ${p.title}. ${mln(p.cost)} млн ₽, ${nf(p.votes)} голосов.`;
   if (story) { addrLock = scrollY; story.setMode('votes'); story.setView(V(pl.x + 16, 16, pl.z - 18), V(pl.x, 1, pl.z)); story.setHover(p.id); }
 });
+
+// Число проголосовавших и срок — из данных демо (даты в data.js сдвигаются к сегодняшнему дню)
+{
+  const end = new Date(B.stages[2].to + 'T00:00:00');
+  const MON = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  $('#voters').textContent = nf(B.voters);
+  $('#vote-end').textContent = `${end.getDate()} ${MON[end.getMonth()]}`;
+}
 
 // шаг 2: мини-бюджет
 function renderStorySum() {
   const s = spent(); $('#story-meter .meter-fill').style.width = (s / TOTAL) * 100 + '%';
+  $('#story-go').textContent = selected.size ? `Проголосовать за выбранное (${selected.size})` : 'Открыть голосование';
   $('#story-sum').textContent = selected.size ? `Выбрано: ${selected.size} ${plural(selected.size, 'проект', 'проекта', 'проектов')} на ${mln(s)} млн ₽. Осталось ${mln(TOTAL - s)} млн ₽.` : 'Нажмите на столбик на карте, чтобы попробовать.';
 }
 listeners.push(renderStorySum);
@@ -198,117 +213,12 @@ const maxV = Math.max(...projects.map((p) => p.votes));
 $('#report-chart').innerHTML = [...projects].sort((a, b) => b.votes - a.votes).slice(0, 5).map((p) =>
   `<div class="rc-row"><span>${p.short}</span><i style="--w:${p.votes / maxV}"></i><b>${nf(p.votes)}</b></div>`).join('');
 
-// ---------- навигация приложения ----------
-const ICON = {
-  home: '<path d="M4 11 12 4l8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5Z"/>',
-  decide: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
-  vote: '<circle cx="12" cy="12" r="8"/><path d="m14.8 9.2-1.6 4-4 1.6 1.6-4Z"/>',
-  help: '<path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4 4v-4h0A2 2 0 0 1 5 14Z"/><path d="M9.5 9.5h5M9.5 12.2h3"/>',
-  me: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1-3.6 4-5.5 7.5-5.5s6.5 1.9 7.5 5.5"/>',
-};
-const NAV = [
-  { id: 'home', name: 'Район', has: 'лента, события и участки, уведомления, поиск' },
-  { id: 'decide', name: 'Решения', has: 'бюджет, карта согласия, инициативы, опросы' },
-  { id: 'vote', name: 'Выборы', has: 'компас взглядов, кандидаты, обещания, дебаты' },
-  { id: 'help', name: 'Помощник', has: 'помощник с памятью, академия, демо-тур' },
-  { id: 'me', name: 'Профиль', has: 'приватность, данные, тема и шрифт, QR, кабинеты администрации и кандидата, отчёт' },
-];
-$$('[data-nav]').forEach((nav) => {
-  const act = nav.dataset.active || 'home';
-  nav.innerHTML = NAV.map((n) => `<a href="#${n.id}" class="${n.id === act ? 'is-on' : ''}" ${n.id === act ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n.id]}</svg><span>${n.name}</span></a>`).join('');
-  nav.addEventListener('click', (e) => e.preventDefault());
-});
-$('#nav-map').innerHTML = NAV.map((n) => `<li><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[n.id]}</svg><b>${n.name}</b><span>${n.has}</span></li>`).join('');
-
-// ---------- главная приложения ----------
-const ini = DATA.initiatives[0];
-$('#todo').innerHTML = [
-  { t: 'Карта согласия', d: `${DATA.consensus.statements.length} утверждений о городе. Ответьте хотя бы на три.`, a: 'Отвечать', icon: 'decide' },
-  { t: ini.title, d: `Собрано ${nf(ini.support)} подписей из ${nf(ini.goal)}.`, a: 'Подписать', prog: ini.support / ini.goal, icon: 'decide' },
-  { t: 'Компас взглядов', d: '12 вопросов покажут, чьи позиции ближе к вашим.', a: 'Пройти', icon: 'vote' },
-].map((x) => `<li><div><b>${x.t}</b><p>${x.d}</p>${x.prog ? `<div class="meter thin"><span class="meter-fill" style="width:${x.prog * 100}%"></span></div>` : ''}</div><a class="btn btn-small btn-ghost" href="#">${x.a}</a></li>`).join('');
-
-const posts = [DATA.feed[2], DATA.feed[1]];
-$('#feed').innerHTML = posts.map((p) => {
-  const all = Math.min(...p.support) >= 75;
-  return `<article class="post"><header><span class="avatar sm">${p.avatar}</span><div><b>${p.author}</b><span class="muted">${p.type === 'candidate' ? 'Кандидат' : 'Житель района'}, ${p.time}</span></div></header>
-  <p>${p.text}</p>
-  <footer><div class="support" aria-label="Поддержка по группам: ${p.support.map((v, j) => gname[j] + ' ' + v + '%').join(', ')}">${p.support.map((v, j) => `<span class="g${j + 1}" style="--v:${v / 100}"></span>`).join('')}<em>${all ? 'Согласны все группы' : 'Мнения расходятся'}</em></div>
-  <span class="muted small">${nf(p.likes)} отметок, ${nf(p.comments)} комментариев</span></footer></article>`;
-}).join('');
-const mon = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-$('#events').innerHTML = DATA.events.slice(0, 3).map((e) => { const d = new Date(e.date); return `<li><span class="date"><b>${d.getDate()}</b>${mon[d.getMonth()].slice(0, 3)}</span><div><b>${e.title}</b><span class="muted">${e.time}, ${e.place}</span></div></li>`; }).join('');
-
-const homeMap = $('#home-map');
-new IntersectionObserver(async ([entry], observer) => {
-  if (!entry.isIntersecting) return;
-  observer.disconnect();
-  homeMap.innerHTML = await getFallback();
-  const svg = $('svg', homeMap);
-  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-  svg.removeAttribute('role');
-}).observe(homeMap);
-
-// ---------- голосование ----------
-const plist = $('#plist');
-plist.innerHTML = projects.map((p) => `<li><button class="prow" type="button" data-id="${p.id}" aria-pressed="false">
-  <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9"/></svg></span>
-  <span class="pt"><b>${p.title}</b><span class="pmeta">${p.place[0].toUpperCase() + p.place.slice(1)}. ${nf(p.votes)} голосов</span><span class="why"></span></span>
-  <span class="pcost">${mln(p.cost)}<small> млн ₽</small></span></button></li>`).join('');
-plist.addEventListener('click', (e) => { const b = e.target.closest('.prow'); if (b) toggle(b.dataset.id); });
-let vote = null;
-plist.addEventListener('mouseover', (e) => { const b = e.target.closest('.prow'); if (b && vote) vote.setHover(b.dataset.id); });
-plist.addEventListener('mouseleave', () => vote && vote.setHover(null));
-plist.addEventListener('focusin', (e) => { const b = e.target.closest('.prow'); if (b && vote) vote.setHover(b.dataset.id); });
-
-function renderVote() {
-  const s = spent(), left = TOTAL - s;
-  $('#left-num').textContent = mln(left);
-  $('#purse-sub').textContent = selected.size ? `из 15 млн ₽. Выбрано ${selected.size} ${plural(selected.size, 'проект', 'проекта', 'проектов')} на ${mln(s)} млн ₽.` : 'из 15 млн ₽. Выберите один или несколько проектов.';
-  $('#segbar').innerHTML = projects.filter((p) => selected.has(p.id)).map((p) => `<span style="flex:${p.cost}" title="${p.short}"><em>${p.short}</em></span>`).join('') + `<span class="rest" style="flex:${Math.max(left, 1)}"></span>`;
-  $$('.prow').forEach((r) => {
-    const p = byId[r.dataset.id], on = selected.has(p.id), over = !on && p.cost > left;
-    r.setAttribute('aria-pressed', on); r.classList.toggle('is-over', over);
-    r.querySelector('.why').textContent = over ? `Не хватает ${mln(p.cost - left)} млн ₽. Снимите другой проект.` : '';
-  });
-  $('#bar-count').textContent = selected.size ? `${selected.size} ${plural(selected.size, 'проект', 'проекта', 'проектов')}, ${mln(s)} из 15 млн ₽` : 'Ничего не выбрано';
-  $('#bar-fill').style.width = (s / TOTAL) * 100 + '%';
-  $('#submit').disabled = !selected.size;
-}
-listeners.push(renderVote);
-
-const voteHost = $('#vote-map');
-function voteView() {
-  if (map) return mobileQ.matches ? { pos: V(65, 87, -56), tgt: V(6, 2, 7) } : { pos: V(70, 73, -60), tgt: V(7, 2, 6) };
-  return mobileQ.matches ? { pos: V(34, 56, -30), tgt: V(5, 0, -2) } : { pos: V(42, 40, -34), tgt: V(4, 1, -1) };
-}
-if (GL) {
-  vote = createRelief(voteHost, { projects, map, onPick: toggle, maxLabels: mobileQ.matches ? 3 : 8 });
-  vote.setMode('budget'); const v = voteView(); vote.setView(v.pos, v.tgt, true);
-  reliefs.push(vote); listeners.push(() => vote.setSelected(selected));
-  mobileQ.addEventListener('change', () => { const v = voteView(); vote.setView(v.pos, v.tgt, true); });
-} else mountFallback(voteHost, toggle);
-
-$$('.vote-tabs [data-vt]').forEach((b) => b.addEventListener('click', () => {
-  $$('.vote-tabs [data-vt]').forEach((x) => x.setAttribute('aria-selected', x === b));
-  $$('.vt').forEach((v) => (v.hidden = v.dataset.vt !== b.dataset.vt));
-}));
-const vsum = projects.reduce((s, p) => s + p.votes, 0);
-$('#results').innerHTML = [...projects].sort((a, b) => b.votes - a.votes).map((p, i) => `<li class="${i < 4 ? 'win' : ''}"><div><b>${p.short}</b><span>${nf(p.votes)}</span></div><i style="--w:${p.votes / maxV}"></i></li>`).join('');
-const ST = { done: 'Готово', progress: 'Строится', contract: 'Подписан договор' };
-$('#lastyear').innerHTML = B.lastYear.map((x) => `<li><div><b>${x.title}</b><span class="muted">${ST[x.status]}, ${mln(x.cost)} млн ₽</span></div><div class="meter thin"><span class="meter-fill" style="width:${x.progress}%"></span></div></li>`).join('');
-
-$('#submit').addEventListener('click', () => {
-  $('#rc-code').textContent = Math.random().toString(16).slice(2, 5).toUpperCase() + '-' + Math.random().toString(16).slice(2, 5).toUpperCase();
-  $('#rc-list').innerHTML = projects.filter((p) => selected.has(p.id)).map((p) => `<li><span>${p.title}</span><b>${mln(p.cost)} млн ₽</b></li>`).join('') + `<li class="total"><span>Итого</span><b>${mln(spent())} из 15 млн ₽</b></li>`;
-  $('#receipt').hidden = false; $('#rc-close').focus();
-});
-$('#rc-close').addEventListener('click', () => { $('#receipt').hidden = true; $('#submit').focus(); });
+// ---------- переходы в приложение ----------
+// Проекты, выбранные на карте, и адрес передаём через sessionStorage, а не в адресе страницы:
+// так они не попадают в логи сервера и историю браузера. Приложение само проверяет данные.
+const keep = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* приватный режим: просто откроется приложение */ } };
+$('#story-go').addEventListener('click', () => keep('vc-pb-picks', JSON.stringify([...selected])));
+$('#hero-go').addEventListener('click', () => { if (selected.size) keep('vc-pb-picks', JSON.stringify([...selected])); });
 
 listeners.forEach((f) => f());
-window.__relief = { toggle, selected, story: () => story, vote: () => vote };
-
-// Шапка лендинга уходит, когда начинаются макеты приложения
-const topBar = $('.top'), firstMock = $('#app-home');
-function syncTop() { topBar.classList.toggle('is-away', firstMock.getBoundingClientRect().top < 80); }
-addEventListener('scroll', syncTop, { passive: true }); syncTop();
+window.__relief = { toggle, selected, story: () => story };

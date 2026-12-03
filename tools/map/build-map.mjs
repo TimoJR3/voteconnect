@@ -2,12 +2,12 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { area, buildingHeight, clipLine, contains, joinWays, nearestOnSegment, quantize, seaPolygons } from './geometry.mjs';
 import { fetchElevation } from './elevation.mjs';
-import { makeFallback } from '../../prototypes/relief/make-fallback.mjs';
+import { makeFallback } from '../../assets/relief/make-fallback.mjs';
 
 const BBOX = [42.941, 47.441, 43.022, 47.563]; // south, west, north, east
 const COAST_BBOX = [42.934, 47.431, 43.031, 47.580];
 const ENDPOINTS = ['https://overpass.openstreetmap.fr/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass-api.de/api/interpreter'];
-const DEST = new URL('../../prototypes/relief/data/', import.meta.url);
+const DEST = new URL('../../assets/relief/data/', import.meta.url);
 const RAD = Math.PI / 180;
 const METRES_LAT = 6371008.8 * RAD;
 const [south, west, north, east] = BBOX;

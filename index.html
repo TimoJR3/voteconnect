@@ -1,141 +1,146 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Махачкала решает — бюджет и инициативы жителей</title>
-  <meta name="description" content="Махачкала решает — демо для Махачкалы, Республика Дагестан. Жители распределяют бюджет, видят, что поддерживают все группы, а администрация получает готовый отчёт для совета.">
+  <meta name="description" content="Махачкала решает — демо для Махачкалы, Республика Дагестан. Жители распределяют бюджет района на 3D-карте города, видят, что поддерживают все группы, а администрация получает готовый отчёт для совета.">
+  <meta name="color-scheme" content="light dark">
   <meta property="og:title" content="Махачкала решает — бюджет и инициативы жителей">
-  <meta property="og:description" content="Бюджет района, идеи соседей и то, что поддерживают все.">
+  <meta property="og:description" content="15 миллионов рублей на район. Куда их направить, решают жители.">
   <meta property="og:image" content="https://timojr3.github.io/voteconnect/assets/img/1789062665477-b58eb89a22b6-1200.jpg">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2.5c-6.1 0-11 4.8-11 10.8C5 21.2 16 29.5 16 29.5s11-8.3 11-16.2C27 7.3 22.1 2.5 16 2.5z' fill='%23178a4f'/%3E%3Cpath d='M10.8 13.6l3.6 3.6 7-7.2' stroke='white' stroke-width='2.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preload" href="assets/fonts/onest-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/fonts.css">
-  <link rel="stylesheet" href="assets/css/maquette.css">
-  <link rel="stylesheet" href="assets/css/site.css">
+  <link rel="stylesheet" href="assets/relief/style.css">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#f3f1eb">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <script src="assets/js/data.js"></script>
+  <script src="assets/relief/theme-init.js"></script>
 </head>
-<body class="site">
-  <a class="s-skip" href="#budget">К содержимому</a>
-  <header class="s-top">
-    <div class="s-top-in">
-      <a class="s-logo" href="index.html" aria-label="Махачкала решает, на главную"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.5c-6.1 0-11 4.8-11 10.8C5 21.2 16 29.5 16 29.5s11-8.3 11-16.2C27 7.3 22.1 2.5 16 2.5z" fill="#178a4f"/><path d="M10.8 13.6l3.6 3.6 7-7.2" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Махачкала решает</span></a>
-      <nav class="s-nav" id="siteNav" aria-label="Разделы">
-        <a href="#budget">Бюджет</a>
-        <a href="#consensus">Согласие</a>
-        <a href="#admins">Администрациям</a>
-        <a href="investors.html">Инвесторам</a>
-        <a class="s-nav-tour" href="app.html?demo=1&amp;tour=1#/feed">Демо-тур</a>
-      </nav>
-      <a class="s-btn s-top-cta" href="app.html?demo=1&amp;tour=1#/feed">Демо-тур</a>
-      <button class="s-menu" type="button" aria-expanded="false" aria-controls="siteNav"><span class="s-menu-bars" aria-hidden="true"></span><span class="s-menu-t">Меню</span></button>
+<body>
+<a class="skip" href="#how">К содержимому</a>
+
+<header class="top">
+  <a class="brand" href="index.html" aria-label="Махачкала решает, на главную">
+    <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19c4-1 6-6 9-6s5 5 9 6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 13V3" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="3.4" r="2" fill="currentColor"/></svg>
+    <span>Махачкала решает</span>
+  </a>
+  <nav class="top-nav" aria-label="Разделы">
+    <a href="#how">Как это работает</a>
+    <a href="#admins">Администрациям</a>
+    <a href="investors.html">Инвесторам</a>
+  </nav>
+  <div class="top-actions">
+    <button class="icon-btn" id="theme-btn" type="button" aria-label="Переключить тему"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/><g class="i-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></button>
+    <a class="btn btn-quiet" href="app.html?demo=1&amp;tour=1#/feed">Демо-тур</a>
+  </div>
+</header>
+
+<main id="top">
+  <section class="story" id="story" aria-label="Как устроено участие жителей">
+    <div class="stage" id="stage">
+      <div class="stage-sky" aria-hidden="true"></div>
+      <div class="stage-hint" id="stage-hint" aria-hidden="true">Потяните, чтобы повернуть. Нажмите на столбик, чтобы выбрать проект.</div>
     </div>
-  </header>
 
-  <main>
-    <section class="s-hero" id="budget" aria-labelledby="heroTitle">
-      <div class="s-hero-head">
-        <h1 id="heroTitle">Что решают в&nbsp;Махачкале</h1>
-        <p class="s-lead">В демо для Республики Дагестан жители Махачкалы распределяют 15&nbsp;млн&nbsp;₽ бюджета на&nbsp;2027 год. Отметьте проекты&nbsp;— на&nbsp;макете появится то, что изменится.</p>
-      </div>
-
-      <div class="s-hero-model m3d" id="maquette">
-        <img class="m3d-fallback" src="assets/img/1789062665477-b58eb89a22b6-1200.jpg" alt="Иллюстрация набережной" loading="lazy">
-        <div class="m3d-ui"><button class="m3d-eve" id="eveBtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Вечер</span></button></div>
-        <p class="m3d-hint">Потяните, чтобы повернуть макет</p>
-      </div>
-
-      <div class="s-budget" id="pb">
-        <div class="s-meter-head"><span>Ваша корзина</span><b id="pbSum">0 из 15 млн ₽</b></div>
-        <div class="s-meter" role="progressbar" aria-label="Потрачено из бюджета" aria-valuemin="0" aria-valuemax="15" aria-valuenow="0" id="pbMeterBar"><span id="pbBar"></span></div>
-        <ul class="s-projects" id="pbList">
-          <li><button class="s-proj" type="button" data-id="b1" aria-pressed="false"><span class="s-check" aria-hidden="true"></span><span class="s-proj-t">Светофор у школы на проспекте Акушинского<small>1 290 голосов</small></span><span class="s-proj-p">1,8 млн</span></button></li>
-          <li><button class="s-proj" type="button" data-id="b2" aria-pressed="false"><span class="s-check" aria-hidden="true"></span><span class="s-proj-t">Вечерний автобус до Тарки<small>1 180 голосов</small></span><span class="s-proj-p">3,4 млн</span></button></li>
-          <li><button class="s-proj" type="button" data-id="b3" aria-pressed="false"><span class="s-check" aria-hidden="true"></span><span class="s-proj-t">Освещение дорожек у озера Ак-Гёль<small>1 040 голосов</small></span><span class="s-proj-p">4,2 млн</span></button></li>
-          <li><button class="s-proj" type="button" data-id="b4" aria-pressed="false"><span class="s-check" aria-hidden="true"></span><span class="s-proj-t">Навесы и табло на проспекте Расула Гамзатова<small>960 голосов</small></span><span class="s-proj-p">2,6 млн</span></button></li>
-          <li><button class="s-proj" type="button" data-id="b7" aria-pressed="false"><span class="s-check" aria-hidden="true"></span><span class="s-proj-t">Ремонт двора на проспекте Петра Первого<small>720 голосов</small></span><span class="s-proj-p">5,6 млн</span></button></li>
-        </ul>
-        <p class="s-budget-note" id="pbNote" aria-live="polite">Голосование открыто до <b id="voteEnd">7 декабря</b>. Проекты, жители и результаты голосования вымышлены.</p>
-        <div class="s-actions">
-          <a class="s-btn" id="pbGo" href="app.html?demo=1#/budget">Проголосовать в демо</a>
-          <a class="s-link" href="app.html?demo=1#/budget">Все 8 проектов</a>
+    <div class="steps">
+      <div class="step step-hero" data-step="0">
+        <div class="hero">
+          <p class="hero-place">Махачкала, демо-район</p>
+          <h1>15&nbsp;миллионов рублей на&nbsp;район. Куда их&nbsp;направить, решают жители.</h1>
+          <p class="hero-lead">На карте — восемь проектов, которые предложили соседи. Чем выше столбик, тем больше голосов.</p>
+          <div class="hero-actions">
+            <a class="btn btn-main" id="hero-go" href="app.html?demo=1#/budget">Выбрать проекты</a>
+            <a class="btn btn-ghost" href="#how">Как это работает</a>
+          </div>
+          <form class="addr lp-find" id="addr" role="search" action="app.html" method="get">
+            <label for="addr-in">Что рядом с вашим домом</label>
+            <div class="addr-row">
+              <input id="addr-in" name="addr" list="streets" autocomplete="street-address" maxlength="80" placeholder="Улица или район, например Тарки">
+              <button class="btn btn-small" type="submit">Найти</button>
+            </div>
+            <datalist id="streets"></datalist>
+            <p class="addr-out" id="addr-out" aria-live="polite"></p>
+            <a class="addr-go" id="addr-go" href="app.html" hidden>Продолжить с этим адресом в приложении</a>
+          </form>
         </div>
+        <p class="hero-meta"><span id="voters">2 318</span> жителей уже проголосовали. Голосование открыто до <span id="vote-end">20 декабря</span>.</p>
       </div>
-    </section>
 
-    <section class="s-sec s-cycle" id="how" aria-labelledby="cycleTitle">
-      <h2 id="cycleTitle">Как проходит цикл бюджета</h2>
-      <ol class="s-steps" id="stages">
-        <li><b>Сбор идей</b><span class="s-date" data-stage="0"></span><p>Жители предлагают проекты для своего двора и улицы. Повторы находятся автоматически.</p></li>
-        <li><b>Проверка смет</b><span class="s-date" data-stage="1"></span><p>Администрация считает стоимость и отмечает, что можно сделать за год.</p></li>
-        <li><b>Голосование</b><span class="s-date" data-stage="2"></span><p>Каждый собирает свою корзину в пределах бюджета и получает квитанцию голоса.</p></li>
-        <li><b>Реализация</b><span class="s-date" data-stage="3"></span><p>Победители видны на карте района, ход работ обновляется каждый месяц.</p></li>
-      </ol>
-    </section>
-
-    <section class="s-sec s-split" id="consensus" aria-labelledby="consTitle">
-      <div class="s-split-text">
-        <h2 id="consTitle">Наверху&nbsp;— то, с&nbsp;чем согласны все</h2>
-        <p class="s-lead-sm">У жителей разные взгляды: кто-то ездит на машине, кто-то ходит пешком, у кого-то дети. Приложение находит решения, которые поддерживают все три группы, и показывает их первыми.</p>
-        <p class="s-legend"><span><i class="g1"></i>автомобилисты</span><span><i class="g2"></i>пешеходы</span><span><i class="g3"></i>семьи</span></p>
-        <div class="s-stmts" id="stmts" role="group" aria-label="Утверждения"></div>
+      <div class="step" data-step="1" id="how">
+        <article class="card">
+          <p class="card-n">Шаг 1 из 3</p>
+          <h2>Соседи предлагают идеи</h2>
+          <p>За месяц пришло <b>126 идей</b>. Сметчики проверили <b>18</b>, на голосование вышли восемь.</p>
+          <p class="card-note">Каждая точка на карте — одна идея жителя.</p>
+        </article>
       </div>
-      <div class="s-cons-model m3d" id="consModel">
-        <img class="m3d-fallback" src="assets/img/1632276536839-84cad7fd03b0-1200.jpg" alt="Автобус на остановке" loading="lazy">
-        <p class="m3d-hint">Фигуры в центре согласны с утверждением</p>
-      </div>
-    </section>
 
-    <section class="s-sec s-split s-admins" id="admins" aria-labelledby="admTitle">
-      <div class="s-split-text">
-        <h2 id="admTitle">Отчёт для совета&nbsp;— в&nbsp;один клик</h2>
-        <p class="s-lead-sm">С чем согласны все группы жителей, что прошло по бюджету и где нужен диалог. Документ готов к заседанию и скачивается в PDF.</p>
-        <div class="s-actions">
-          <a class="s-btn" href="app.html?demo=1#/report">Открыть пример отчёта</a>
-          <a class="s-btn s-btn-quiet" href="app.html?demo=1#/admin">Кабинет администрации</a>
-        </div>
+      <div class="step" data-step="2">
+        <article class="card">
+          <p class="card-n">Шаг 2 из 3</p>
+          <h2>Вы выбираете в&nbsp;пределах 15&nbsp;млн&nbsp;₽</h2>
+          <p>Теперь высота столбика — цена проекта. Отметьте нужные, пока хватает денег.</p>
+          <div class="mini-budget" aria-live="polite">
+            <div class="meter" id="story-meter"><span class="meter-fill"></span></div>
+            <p id="story-sum">Нажмите на столбик на карте, чтобы попробовать.</p>
+            <a class="btn btn-main btn-small" id="story-go" href="app.html?demo=1#/budget">Открыть голосование</a>
+          </div>
+        </article>
       </div>
-      <figure class="s-sheet" aria-label="Пример отчёта для совета">
-        <figcaption>Отчёт для совета депутатов</figcaption>
-        <b class="s-sheet-title">Что решили жители Махачкалы</b>
-        <div class="s-kpis"><div><b>2 318</b><span>проголосовали за бюджет</span></div><div><b>3</b><span>решения поддерживают все группы</span></div></div>
-        <table class="s-table">
-          <thead><tr><th scope="col">Решение</th><th scope="col"><i class="g1"></i><span class="s-sr">автомобилисты</span></th><th scope="col"><i class="g2"></i><span class="s-sr">пешеходы</span></th><th scope="col"><i class="g3"></i><span class="s-sr">семьи</span></th></tr></thead>
-          <tbody>
-            <tr><td>Навесы и табло на остановках</td><td>90%</td><td>94%</td><td>89%</td></tr>
-            <tr><td>Отчёты о тратах района каждый месяц</td><td>88%</td><td>90%</td><td>85%</td></tr>
-            <tr class="s-row-split"><td>Парковки у вокзала<small>нужен диалог</small></td><td>91%</td><td>18%</td><td>52%</td></tr>
-          </tbody>
-        </table>
-      </figure>
-    </section>
 
-    <section class="s-sec s-final" aria-labelledby="finalTitle">
-      <h2 id="finalTitle">Найдите свой район</h2>
-      <p class="s-lead-sm">Покажем проекты бюджета рядом с вашим домом. Адрес остаётся на вашем устройстве.</p>
-      <form class="lp-find s-find" action="app.html" method="get">
-        <input name="addr" placeholder="Улица и дом" aria-label="Ваш адрес" autocomplete="street-address" maxlength="80">
-        <button class="s-btn" type="submit">Показать район</button>
-      </form>
-      <div class="s-actions s-actions-center">
-        <a class="s-link" href="app.html?demo=1&amp;tour=1#/feed">Запустить демо-тур</a>
-        <a class="s-link" href="investors.html">Для инвесторов и фондов</a>
+      <div class="step" data-step="3">
+        <article class="card">
+          <p class="card-n">Шаг 3 из 3</p>
+          <h2>Видно, в&nbsp;чём согласны все</h2>
+          <p>Жители спорят, но кое-что поддерживают и водители, и пешеходы, и семьи. Три нити над проектом — три группы.</p>
+          <ul class="agree" id="agree-list"></ul>
+          <ul class="groups-legend" aria-label="Группы жителей">
+            <li><i class="dot g1"></i>автомобилисты</li><li><i class="dot g2"></i>пешеходы</li><li><i class="dot g3"></i>семьи</li>
+          </ul>
+        </article>
       </div>
-    </section>
-  </main>
+    </div>
+  </section>
 
-  <footer class="s-foot">
-    <span>© 2026 Махачкала решает</span>
-    <nav aria-label="Документы"><a href="investors.html">Инвесторам</a><a href="privacy.html">Как мы храним данные</a><a href="https://github.com/TimoJR3/voteconnect" target="_blank" rel="noopener noreferrer">Открытый код</a></nav>
-    <span class="s-foot-credit">3D: three.js. Редактор: Yoopta-Editor. Память помощника: ai-memory-service.</span>
+  <section class="admins" id="admins" aria-labelledby="admins-h">
+    <div class="admins-text">
+      <h2 id="admins-h">Администрация получает готовый отчёт для&nbsp;совета</h2>
+      <p>Голоса проверены, повторные отсеяны, итоги разложены по группам жителей. Отчёт выгружается в PDF и CSV.</p>
+      <dl class="facts" id="admin-facts"></dl>
+      <div class="admins-actions">
+        <a class="btn btn-main" href="app.html?demo=1#/report">Открыть пример отчёта</a>
+        <a class="btn btn-ghost" href="app.html?demo=1#/admin">Кабинет администрации</a>
+      </div>
+    </div>
+    <figure class="report" aria-label="Пример отчёта для совета депутатов">
+      <div class="report-sheet">
+        <p class="report-org">Администрация Махачкалы, демо</p>
+        <p class="report-title">Отчёт для совета депутатов. Бюджет района на 2027 год</p>
+        <div class="report-chart" id="report-chart"></div>
+        <p class="report-agree"><b>Поддерживают все группы:</b> навесы и табло на проспекте Расула Гамзатова.</p>
+        <div class="report-foot"><span>Стр. 1 из 4</span><span>PDF · CSV</span></div>
+      </div>
+      <div class="report-sheet behind" aria-hidden="true"></div>
+    </figure>
+  </section>
+
+  <footer class="land-foot">
+    <nav aria-label="Дополнительно">
+      <a href="app.html?demo=1#/feed">Открыть приложение</a>
+      <a href="app.html?demo=1&amp;tour=1#/feed">Демо-тур за 2 минуты</a>
+      <a href="investors.html">Инвесторам и фондам</a>
+      <a href="privacy.html">Как мы храним данные</a>
+      <a href="https://github.com/TimoJR3/voteconnect" target="_blank" rel="noopener noreferrer">Открытый код</a>
+    </nav>
+    <p>Демо: район, проекты, люди и результаты вымышлены.</p>
+    <p class="map-attribution">Карта: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© участники OpenStreetMap (ODbL)</a><br>Высоты: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">Mapzen/AWS Terrain Tiles</a>, данные SRTM и GMTED2010 предоставлены USGS</p>
   </footer>
+</main>
 
-  <script src="assets/js/data.js" defer></script>
-  <script src="assets/js/scene.bundle.js" defer></script>
-  <script src="assets/js/landing.js" defer></script>
+<script type="module" src="assets/relief/landing.js"></script>
 </body>
 </html>
