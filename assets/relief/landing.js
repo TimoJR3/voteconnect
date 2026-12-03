@@ -11,12 +11,10 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mobileQ = matchMedia('(max-width: 720px)');
 
 // Проекты из data.js + короткие подписи для карты и связь с утверждениями карты согласия
-const SHORT = { b1: 'Светофор у школы', b2: 'Вечерний автобус до Тарки', b3: 'Свет у озера Ак-Гёль', b4: 'Навесы и табло', b6: 'Кружки робототехники', b7: 'Двор на Петра Первого', b5: 'Площадка для собак', b8: 'Велодорожка у Каспия' };
-const PLACE = { b1: 'проспект Акушинского', b2: 'Тарки', b3: 'озеро Ак-Гёль', b4: 'проспект Расула Гамзатова', b6: 'все школы района', b7: 'проспект Петра Первого', b5: 'Редукторный посёлок', b8: 'берег Каспия' };
 const STMT = { b4: 's8', b6: 's6', b8: 's5' };
 const clusters = DATA.consensus.clusters;
 const projects = B.projects.map((p) => ({
-  ...p, short: SHORT[p.id], place: PLACE[p.id],
+  ...p,
   agree: STMT[p.id] ? clusters.map((c) => c.agree[STMT[p.id]]) : null,
   stmt: STMT[p.id] ? DATA.consensus.statements.find((s) => s.id === STMT[p.id]).text : null,
 }));

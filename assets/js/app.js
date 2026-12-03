@@ -90,12 +90,9 @@
   $$("[data-logo]").forEach((el) => (el.innerHTML = LOGO));
   const daysLeft = Math.max(0, Math.ceil((new Date(D.election.date + "T08:00:00") - new Date()) / 864e5));
   const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? b : c);
-  // Главный цикл продукта — бюджет района, поэтому в боковой панели срок голосования за проекты, а не до выборов.
   const voteDaysLeft = Math.max(0, Math.round((new Date(D.budget.stages[2].to + "T23:59:59") - new Date()) / 864e5));
-  $("#countdown").innerHTML = `<a href="#/budget" class="countdown-link"><div class="num">${voteDaysLeft}</div><div class="small">${plural(voteDaysLeft, "день", "дня", "дней")} до конца<br><span class="muted">голосования за бюджет</span></div></a>`;
-  $("#menuBtn").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
-  function applyTheme(t) { if (t) document.documentElement.dataset.theme = t; }
-  try { applyTheme(localStorage.getItem("vc-theme")); } catch (e) { /* ignore */ }
+  const headerMenu = $("#header-menu");
+  const theme = () => document.documentElement.dataset.theme === "dark" ? "dark" : "light";
   // Крупный шрифт — для старшего поколения и слабовидящих; хранится только на устройстве.
   const bigFont = () => document.documentElement.dataset.size === "lg";
   try { if (localStorage.getItem("vc-font") === "lg") document.documentElement.dataset.size = "lg"; } catch (e) { /* ignore */ }
@@ -104,6 +101,7 @@
     $("#bellDot").hidden = !unread; $("#bellDot").textContent = unread;
     $("#meAva").innerHTML = ava(myName(), "sm me");
     $("#districtName").textContent = ((S.profile && S.profile.district) || D.district).split(" ")[0];
+    $(".hdr [data-theme-toggle]").setAttribute("aria-pressed", String(theme() === "dark"));
   }
   const pageHead = (title, sub = "", extra = "") => `<div class="page-head"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ""}</div><span class="spacer"></span>${extra}</div>`;
 
@@ -167,10 +165,34 @@
     const blind = blindSpot();
     const list = feedSort === "all" ? [...posts].sort((a, b) => Math.min(...(b.support || [50])) - Math.min(...(a.support || [50])))
       : feedSort === "blind" ? blind : posts;
-    const top = compassDone() ? matches()[0] : null, g = myGroup();
-    return pageHead("Лента района", `${esc(D.city)}, ${esc(D.region)} · демо`) + `
-    <div class="layout feed"><div class="feed-stream">
-      ${feed3dCard()}
+    const g = myGroup(), spent = budgetSpent();
+    const closest = compassDone() ? matches()[0] : null;
+    const initiative = D.initiatives.find(i => i.support < i.goal);
+    const signatures = initiative.support + Number(Boolean(S.supported[initiative.id]));
+    const budgetYear = B.title.match(/\b\d{4}\b/)?.[0] ?? "";
+    return `<section class="district-board" aria-labelledby="district-budget-title">
+      <div class="district-map relief-map" id="district-map" aria-hidden="true"></div>
+      <div class="district-board-copy">
+        <p class="district-kicker">Сейчас в районе</p>
+        <div class="page-head"><div><h1 id="district-budget-title">Голосование за бюджет ${esc(budgetYear)}</h1>
+          <p class="sub">${esc(D.city)}, ${esc(D.region)} · демо</p></div></div>
+        <p id="countdown">До конца голосования <b>${voteDaysLeft} ${plural(voteDaysLeft, "день", "дня", "дней")}</b>.</p>
+        <p>${S.pb.submitted ? "Ваш голос учтён." : S.pb.picks.length ? `В корзине ${S.pb.picks.length} ${plural(S.pb.picks.length, "проект", "проекта", "проектов")} на ${rub(spent)}.` : "Вы ещё не выбрали проекты."}</p>
+        <div class="bar" aria-hidden="true"><span style="width:${spent / B.total * 100}%"></span></div>
+        <a class="btn" href="#/budget">${S.pb.submitted ? "Открыть бюджет" : "Выбрать проекты"}</a>
+      </div>
+    </section>
+    <div class="district-columns feed">
+      <section class="district-actions" aria-labelledby="district-actions-title"><h2 id="district-actions-title">Ваш голос нужен</h2>
+        <ul class="district-tasks">
+          <li><div><h3>Карта согласия</h3><p>${D.consensus.statements.length} утверждений о городе.</p></div><a class="btn ghost small" href="#/consensus">Отвечать</a></li>
+          <li><div><h3>${esc(initiative.title)}</h3><p>${fmt(signatures)} из ${fmt(initiative.goal)} подписей</p>
+            <div class="bar" aria-hidden="true"><span style="width:${Math.min(100, signatures / initiative.goal * 100)}%"></span></div></div>
+            <a class="btn ghost small" href="#/initiatives">${S.supported[initiative.id] ? "Открыть" : "Подписать"}</a></li>
+          <li><div><h3>Компас взглядов</h3><p>${closest ? `${esc(closest.c.name)} · совпадение ${closest.pct}%` : `${D.compass.length} вопросов о жизни района.`}</p></div><a class="btn ghost small" href="#/compass">${closest ? "Результаты" : "Пройти"}</a></li>
+        </ul>
+      </section>
+      <section class="feed-stream" aria-labelledby="district-feed-title"><h2 id="district-feed-title">Лента района</h2>
       ${composerOpen ? `<div class="composer-open">
         <div class="composer">${ava(myName())}<label for="postText">Что происходит в районе?</label></div>
         <textarea id="postText" maxlength="500"></textarea>
@@ -187,18 +209,9 @@
       </div>
       ${feedSort === "blind" ? `<div class="info">${ic("info")}<span>Это обсуждают другие группы, но почти не видит ваша — «${esc(G[g].short)}».${userPos() ? "" : ` Группа уточнится после <a href="#/consensus">Карты согласия</a>.`}</span></div>` : ""}
       ${list.map((p, i) => postCard(p, i)).join("") || `<p class="empty">Здесь пока пусто</p>`}
-    </div>
-    <aside class="rail" aria-label="В районе">
-      <section><h2>${top ? "Ближе всего к вам" : "Чьи позиции ближе?"}</h2>
-        ${top ? `<a class="feed-match" href="#/compass">${ava(top.c.name, "sm", top.c.id)}
-          <span><b>${esc(top.c.name)}</b><span class="feed-detail">${esc(D.parties[top.c.party].name)}</span></span><b>${top.pct}%</b></a>`
-          : `<p>12 вопросов о жизни района помогут узнать, чьи взгляды ближе к вашим.</p><a class="rail-link" href="#/compass">Пройти Компас</a>`}
-      </section>
-      <section><h2>Скоро</h2>${upcoming(2)}</section>
-      <section><h2>Собирают подписи</h2>
-        <ul>${D.initiatives.filter((i) => i.support < i.goal).slice(0, 2).map((i) => `<li><a href="#/initiatives">
-          <b>${esc(i.title)}</b><span class="feed-detail">${fmt(i.support)} из ${fmt(i.goal)}</span></a></li>`).join("")}</ul>
-      </section>
+    </section>
+    <aside class="district-events" aria-labelledby="district-events-title"><h2 id="district-events-title">Скоро</h2>
+      ${upcoming(3)}
     </aside></div>`;
   };
   function postCard(p, idx = 9) {
@@ -241,7 +254,7 @@
     </div>`;
   }
   binders.feed = () => {
-    pb3dMount();
+    mountDistrictMap();
     const renderAndRestore = (selector) => { render(); $(selector)?.focus({ preventScroll: true }); };
     const cb = $("#composeBtn"); if (cb) cb.addEventListener("click", () => { composerOpen = true; render(); $("#postText").focus(); });
     const ta = $("#postText");
@@ -300,7 +313,7 @@
       <div class="progress"><span style="width:${cq / n * 100}%"></span></div>
       <div class="card q-card fade-in">
         <img class="q-photo" src="${photo(COMPASS_PHOTO[st.topic], 1000)}" alt="">
-        <div class="q-in"><div class="q-step">${topicName(st.topic)}</div>
+        <div class="q-in"><div class="q-step">${esc(topicName(st.topic))}</div>
           <div class="q-text">${esc(st.text)}</div>
           <div class="answers">${[[2, "Полностью за"], [1, "Скорее за"], [0, "Не знаю"], [-1, "Скорее против"], [-2, "Полностью против"]].map(([v, l]) => `<button data-ans="${v}" class="${cur === v ? "sel" : ""}" aria-pressed="${cur === v}">${l}</button>`).join("")}</div>
           <div class="row" style="margin-top:14px">
@@ -330,8 +343,8 @@
     const m = matches();
     return pageHead("Ваши совпадения", `Учтено ответов: ${Object.keys(S.compass).length} из ${D.compass.length}`, `<a class="btn ghost small" href="#/compass/retake" id="retake">Пройти заново</a>`) + `
     <div class="layout"><div class="stack">
-      <div class="card pad0">${m.map((x) => `<a class="match-row" href="#/candidate/${x.c.id}">${ava(x.c.name, "lg", x.c.id)}
-        <div><b>${esc(x.c.name)}</b><div class="small muted"><i class="party-dot" style="background:${D.parties[x.c.party].color}"></i>${esc(D.parties[x.c.party].name)}</div>
+      <div class="card pad0">${m.map((x) => `<a class="match-row" href="#/candidate/${esc(x.c.id)}">${ava(x.c.name, "lg", x.c.id)}
+        <div><b>${esc(x.c.name)}</b><div class="small muted"><i class="party-dot" style="background:${esc(D.parties[x.c.party].color)}"></i>${esc(D.parties[x.c.party].name)}</div>
         <div class="bar"><span style="width:${x.pct}%"></span></div></div><div class="pct">${x.pct}%</div></a>`).join("")}</div>
       <div class="card"><h3>Вы и ${esc(m[0].c.name.split(" ")[0])}</h3>
         <div style="overflow-x:auto"><table class="diff-table"><thead><tr><th></th><th>Вы</th><th>${esc(m[0].c.name.split(" ")[0])}</th></tr></thead><tbody>
@@ -362,11 +375,12 @@
   const MW = 540, MH = 400, sx = (x) => MW / 2 + x * MW * 0.42, sy = (y) => MH / 2 - y * MH * 0.42;
   function cmapSVG() {
     const up = userPos();
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     return `<svg class="cmap" viewBox="0 0 ${MW} ${MH}" role="img" aria-label="Карта мнений участников">
       ${G.map((c, i) => `<ellipse cx="${sx(c.center[0])}" cy="${sy(c.center[1])}" rx="${MW * 0.17}" ry="${MH * 0.15}" fill="var(--c${i + 1})" opacity=".1"/>
-        <text x="${sx(c.center[0])}" y="${sy(c.center[1]) - MH * 0.16}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--c${i + 1})">${c.short}</text>`).join("")}
+        <text x="${sx(c.center[0])}" y="${sy(c.center[1]) - MH * 0.16}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">${esc(c.short)}</text>`).join("")}
       <g id="crowd">${crowd.map((p) => `<circle cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="4" fill="var(--c${p.c + 1})" opacity=".8"/>`).join("")}</g>
-      ${up ? `<circle cx="${sx(up.x)}" cy="${sy(up.y)}" r="16" fill="var(--text)" opacity=".12"><animate attributeName="r" values="10;20;10" dur="2s" repeatCount="indefinite"/></circle>
+      ${up ? `<circle cx="${sx(up.x)}" cy="${sy(up.y)}" r="16" fill="var(--text)" opacity=".12">${reduced ? "" : '<animate attributeName="r" values="10;20;10" dur="2s" repeatCount="indefinite"/>'}</circle>
         <circle cx="${sx(up.x)}" cy="${sy(up.y)}" r="8" fill="var(--text)" stroke="var(--surface)" stroke-width="2.5"/>
         <text x="${sx(up.x)}" y="${sy(up.y) + 26}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">Вы</text>` : ""}
     </svg>`;
@@ -384,7 +398,7 @@
         ${up ? `<p class="small" style="margin:10px 0 0">Вы ближе к группе «${esc(G[nearestIdx(up)].short)}».</p>` : ""}</div>
       <div class="card"><h3>Ваше мнение</h3>
         ${C.statements.map((s) => { const v = S.consensus[s.id]; return `<div class="vote-row"><div>${esc(s.text)}</div><div class="vote-btns">
-          <button data-cv="${s.id}:1" class="${v === 1 ? "sel a" : ""}" aria-pressed="${v === 1}">За</button><button data-cv="${s.id}:-1" class="${v === -1 ? "sel d" : ""}" aria-pressed="${v === -1}">Против</button><button data-cv="${s.id}:0" class="${v === 0 ? "sel p" : ""}" aria-pressed="${v === 0}">Пропуск</button></div></div>`; }).join("")}</div>
+          <button data-cv="${esc(s.id)}:1" class="${v === 1 ? "sel a" : ""}" aria-pressed="${v === 1}">За</button><button data-cv="${esc(s.id)}:-1" class="${v === -1 ? "sel d" : ""}" aria-pressed="${v === -1}">Против</button><button data-cv="${esc(s.id)}:0" class="${v === 0 ? "sel p" : ""}" aria-pressed="${v === 0}">Пропуск</button></div></div>`; }).join("")}</div>
     </div>
     <aside class="rail">
       <div class="card" id="commonCard"><h3>С чем согласны все</h3>
@@ -420,10 +434,10 @@
   views.candidates = () => {
     const m = compassDone() ? Object.fromEntries(matches().map((x) => [x.c.id, x.pct])) : null;
     const list = D.candidates.filter((c) => !candTopic || c.focus.includes(candTopic));
-    return pageHead("Кандидаты", `${esc(D.election.title)} · ${esc(D.electionDistrict)} · ${D.election.label}, через ${daysLeft} ${plural(daysLeft, "день", "дня", "дней")}`) + `
-    <div class="seg" style="margin-bottom:14px"><button data-ct="" class="${!candTopic ? "active" : ""}">Все</button>${D.topics.map((t) => `<button data-ct="${t.id}" class="${candTopic === t.id ? "active" : ""}">${t.name}</button>`).join("")}</div>
-    <div class="grid three">${list.map((c) => `<a class="card cand-card" href="#/candidate/${c.id}" style="color:inherit;text-decoration:none">
-      <div class="row">${ava(c.name, "lg", c.id)}<div style="flex:1;min-width:0"><b>${esc(c.name)}</b><div class="small muted"><i class="party-dot" style="background:${D.parties[c.party].color}"></i>${esc(D.parties[c.party].name)}</div></div>
+    return pageHead("Кандидаты", `${esc(D.election.title)} · ${esc(D.electionDistrict)} · ${esc(D.election.label)}, через ${daysLeft} ${plural(daysLeft, "день", "дня", "дней")}`) + `
+    <div class="seg" style="margin-bottom:14px"><button data-ct="" class="${!candTopic ? "active" : ""}">Все</button>${D.topics.map((t) => `<button data-ct="${esc(t.id)}" class="${candTopic === t.id ? "active" : ""}">${esc(t.name)}</button>`).join("")}</div>
+    <div class="grid three">${list.map((c) => `<a class="card cand-card" href="#/candidate/${esc(c.id)}" style="color:inherit;text-decoration:none">
+      <div class="row">${ava(c.name, "lg", c.id)}<div style="flex:1;min-width:0"><b>${esc(c.name)}</b><div class="small muted"><i class="party-dot" style="background:${esc(D.parties[c.party].color)}"></i>${esc(D.parties[c.party].name)}</div></div>
       ${m ? `<b style="color:var(--primary);font-size:20px">${m[c.id]}%</b>` : ""}</div>
       <div class="small">${esc(c.role)}</div>
       <div class="small muted">Отвечает на ${c.responseRate}% вопросов</div></a>`).join("")}</div>`;
@@ -446,7 +460,7 @@
         <div class="card-in"><div class="row" style="align-items:flex-end">${ava(c.name, "xl ring", c.id)}<span class="spacer"></span>
           <button class="btn ${S.going["f-" + id] ? "ghost" : ""} small" id="followBtn">${S.going["f-" + id] ? "Вы подписаны" : "Подписаться"}</button></div>
           <h1 style="margin:12px 0 2px">${esc(c.name)} ${c.verified ? `<span class="vmark" title="Личность подтверждена">${ic("check")}</span>` : ""}</h1>
-          <div class="muted"><i class="party-dot" style="background:${D.parties[c.party].color}"></i>${esc(D.parties[c.party].name)} · ${esc(c.role)}</div>
+          <div class="muted"><i class="party-dot" style="background:${esc(D.parties[c.party].color)}"></i>${esc(D.parties[c.party].name)} · ${esc(c.role)}</div>
           <p style="margin:12px 0 0">${esc(c.bio)}</p>
           <div class="row" style="margin-top:12px">${my ? `<span class="chip on">Совпадение ${my.pct}%</span>` : ""}<span class="chip">Отвечает на ${c.responseRate}% вопросов</span></div></div></div>
       <div class="card"><h3>Вопросы жителей</h3>
@@ -475,7 +489,7 @@
   const ST = { done: ["Выполнено", "ok"], progress: ["В процессе", "warn"], broken: ["Не выполнено", "bad"] };
   function promiseRow(p) {
     const c = cand(p.who);
-    return `<div class="promise"><div><b>${esc(p.text)}</b><div class="small muted">${esc(c.name)} · ${p.date} · ${esc(p.source)}</div></div>
+    return `<div class="promise"><div><b>${esc(p.text)}</b><div class="small muted">${esc(c.name)} · ${esc(p.date)} · ${esc(p.source)}</div></div>
       <span class="chip ${ST[p.status][1]}">${ST[p.status][0]}</span>
       <div class="bar" style="grid-column:1/-1"><span style="width:${p.progress}%;background:var(--${ST[p.status][1]})"></span></div></div>`;
   }
@@ -496,21 +510,22 @@
   function eventRow(e) {
     const d = new Date(e.date + "T00:00:00"), i = D.events.indexOf(e);
     return `<div class="event-item"><div class="event-date"><b>${d.getDate()}</b><small>${MONTHS[d.getMonth()].slice(0, 3)}</small></div>
-      <div><b>${esc(e.title)}</b><div class="small muted">${e.time} · ${esc(e.place)}</div></div>
+      <div><b>${esc(e.title)}</b><div class="small muted">${esc(e.time)} · ${esc(e.place)}</div></div>
       <div class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn small ${S.going["e" + i] ? "" : "ghost"}" data-go-ev="${i}">${S.going["e" + i] ? "Иду" : "Пойду"}</button><button class="icon-btn" data-ics="${i}" title="В календарь">${ic("download")}</button></div></div>`;
   }
   function upcoming(n) {
-    const events = D.events.filter((e) => e.date >= todayISO).slice(0, n);
+    const events = D.events.filter(e => e.date >= todayISO)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)).slice(0, n);
     return `${events.length ? `<ul>${events.map((e) => `<li><b>${esc(e.title)}</b>
       <span class="feed-detail">${dShort(e.date)}, ${esc(e.time)}</span></li>`).join("")}</ul>` : ""}
-      <a class="rail-link" href="#/calendar">Все события</a>`;
+      <a class="rail-link" href="#/calendar">Все события и поиск участка</a>`;
   }
   views.calendar = () => {
     const y = Math.floor(calMonth / 12), mo = calMonth % 12, first = new Date(y, mo, 1), days = new Date(y, mo + 1, 0).getDate(), off = (first.getDay() + 6) % 7, cells = [];
     for (let i = 0; i < off; i++) cells.push(`<div class="day empty"></div>`);
     for (let d = 1; d <= days; d++) {
       const iso = `${y}-${pad(mo + 1)}-${pad(d)}`, evs = D.events.filter((e) => e.date === iso);
-      cells.push(`<div class="day ${iso === todayISO ? "today" : ""}"><span class="n">${d}</span>${evs.map((e) => `<button class="ev ev-${e.type}" data-ev="${D.events.indexOf(e)}" title="${esc(e.title)}">${esc(e.title)}</button>`).join("")}</div>`);
+      cells.push(`<div class="day ${iso === todayISO ? "today" : ""}"><span class="n">${d}</span>${evs.map((e) => `<button class="ev ev-${esc(e.type)}" data-ev="${D.events.indexOf(e)}" title="${esc(e.title)}">${esc(e.title)}</button>`).join("")}</div>`);
     }
     const monthEvents = D.events.filter((e) => monthNo(e.date) === calMonth);
     return pageHead("События", "Встречи, дебаты и важные даты") + `
@@ -556,7 +571,7 @@
   /* ================= ГРУППЫ И ДЕБАТЫ ================= */
   const GROUP_PHOTO = { eco: "1789062665477-b58eb89a22b6", transport: "1632276536839-84cad7fd03b0", "eco-n": "1683144651287-f00e40a97199", edu: "1608487583634-0f31766e4cb1", health: "1777529178036-18e4a92ec0b6", digital: "1714931773030-5d57ca092d77" };
   views.groups = () => pageHead("Группы и дебаты", "Чтобы возразить, сначала перескажите позицию другой стороны") + `
-    <div class="grid three">${D.groups.map((g) => `<a class="card init-card" href="#/group/${g.id}" style="color:inherit;text-decoration:none">
+    <div class="grid three">${D.groups.map((g) => `<a class="card init-card" href="#/group/${esc(g.id)}" style="color:inherit;text-decoration:none">
       <img src="${photo(GROUP_PHOTO[g.topic], 600)}" alt="" loading="lazy"><div class="in"><h3>${esc(g.name)}</h3><div class="small muted">${esc(g.desc)}</div>
       <div class="row"><span class="chip">${fmt(g.members)} участников</span>${g.id === D.debate.group ? `<span class="chip on">Идут дебаты</span>` : ""}</div></div></a>`).join("")}</div>`;
   views.group = (id) => {
@@ -598,14 +613,14 @@
     return pageHead("Инициативы", "Набрали порог — кандидаты отвечают публично за 14 дней", initForm ? "" : `<button class="btn" id="newInit">${ic("plus")} Предложить</button>`) + `
     ${initForm ? `<div class="card" style="max-width:760px;margin-bottom:14px"><h3>Новая инициатива</h3><div class="stack" style="gap:12px">
       <label class="field">Название<input id="inTitle" maxlength="80" placeholder="Коротко и конкретно"></label>
-      <label class="field">Тема<select id="inTopic">${D.topics.map((t) => `<option value="${t.id}">${t.name}</option>`).join("")}</select></label>
+      <label class="field">Тема<select id="inTopic">${D.topics.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></label>
       <div><div class="editor-box" id="editorBox"><p class="muted small">Загружаем редактор…</p></div>
         <div class="editor-hint">Редактор Yoopta: выделите текст для форматирования, <kbd>/</kbd> — вставить блок.</div></div>
       <div class="row"><span class="spacer"></span><button class="btn ghost" id="inCancel">Отмена</button><button class="btn" id="inBtn">Опубликовать</button></div></div></div>` : ""}
     <div class="grid three">${all.map((i) => {
       const sup = i.support + (S.supported[i.id] ? 1 : 0), reached = sup >= i.goal;
       return `<div class="card init-card fade-in ${reached ? "reached" : ""}">${i.photo ? `<img src="${photo(i.photo, 700)}" alt="" loading="lazy">` : ""}
-        <div class="in"><div class="row"><span class="chip">${topicName(i.topic)}</span>${reached ? `<span class="chip on">Порог достигнут</span>` : ""}</div>
+        <div class="in"><div class="row"><span class="chip">${esc(topicName(i.topic))}</span>${reached ? `<span class="chip on">Порог достигнут</span>` : ""}</div>
         <h3>${esc(i.title)}</h3>${i.html ? `<div class="body small">${cleanHTML(i.html)}</div>` : `<div class="small">${esc(i.text)}</div>`}
         <div class="small muted">${esc(i.author)} · ответов кандидатов: ${i.responses}</div>
         <span class="spacer"></span><div class="bar"><span style="width:${Math.min(100, sup / i.goal * 100)}%"></span></div>
@@ -638,7 +653,7 @@
   views.academy = () => {
     const done = Object.keys(S.academy).length;
     return pageHead("Академия", `Пройдено ${done} из ${D.academy.length} · уровень ${level()}`) + `
-    <div class="grid two">${D.academy.map((m, i) => `<a class="card module" href="#/lesson/${m.id}" style="color:inherit;text-decoration:none">
+    <div class="grid two">${D.academy.map((m, i) => `<a class="card module" href="#/lesson/${esc(m.id)}" style="color:inherit;text-decoration:none">
       <div class="row"><div class="num">${i + 1}</div><span class="spacer"></span>${S.academy[m.id] ? `<span class="chip ok">${ic("check")} Пройдено</span>` : `<span class="chip">3 минуты</span>`}</div>
       <h3 style="margin:4px 0 0">${esc(m.title)}</h3><div class="small muted">${m.cards.length} ${plural(m.cards.length, "карточка", "карточки", "карточек")} и ${m.quiz.length} ${plural(m.quiz.length, "вопрос", "вопроса", "вопросов")}</div></a>`).join("")}</div>`;
   };
@@ -768,10 +783,10 @@
     return `<div class="layout"><div class="stack">
       <div class="card"><div class="row">${ava(myName(), "xl")}<div style="flex:1"><h1 style="margin:0">${esc(myName())}</h1>
         <div class="muted">${esc(D.city)} · ${esc(P.district || D.district)}${P.street ? ` · ${esc(P.street)}` : ""}</div>
-        <div class="row" style="margin-top:8px">${(P.interests || []).map((t) => `<span class="chip">${topicName(t)}</span>`).join("")}</div></div></div>
+        <div class="row" style="margin-top:8px">${(P.interests || []).map((t) => `<span class="chip">${esc(topicName(t))}</span>`).join("")}</div></div></div>
         <div class="row" style="margin-top:16px"><b>Уровень ${level()}</b><span class="small muted">${S.xp} очков</span></div>
         <div class="bar" style="margin-top:6px"><span style="width:${S.xp % 100}%"></span></div></div>
-      <div class="card"><h3>Значки</h3><div class="grid two" style="gap:0 14px">${D.badges.map((b) => `<div class="badge ${S.badges[b.id] ? "got" : ""}"><span class="b-ico">${ic(BADGE_ICO[b.id] || "check")}</span><div><b class="small">${b.name}</b><div class="small muted">${b.desc}</div></div></div>`).join("")}</div></div>
+      <div class="card"><h3>Значки</h3><div class="grid two" style="gap:0 14px">${D.badges.map((b) => `<div class="badge ${S.badges[b.id] ? "got" : ""}"><span class="b-ico">${ic(BADGE_ICO[b.id] || "check")}</span><div><b class="small">${esc(b.name)}</b><div class="small muted">${esc(b.desc)}</div></div></div>`).join("")}</div></div>
       <div class="card"><h3>Совпадения по Компасу</h3>${m ? m.map((x) => `<div class="row" style="padding:6px 0">${ava(x.c.name, "sm", x.c.id)}<span>${esc(x.c.name)}</span><span class="spacer"></span><b>${x.pct}%</b></div>`).join("") : `<a class="btn small" href="#/compass">Пройти Компас</a>`}</div>
     </div>
     <aside class="rail"><div class="card" id="privacyCard"><h3>Кто видит</h3>
@@ -779,12 +794,14 @@
       <div class="switch"><span class="small">Результаты Компаса</span>${sel("matches")}</div>
       <div class="switch"><span class="small">Активность</span>${sel("activity")}</div>
       <div class="switch"><span class="small">Согласие на обработку взглядов</span>${S.consents.views
-        ? `<span class="small nowrap">дано ${dmy(S.consents.views)} · <button class="link-btn" id="revokeViews">Отозвать</button></span>` : `<span class="small muted nowrap">не дано</span>`}</div>
+        ? `<span class="small nowrap">дано ${esc(dmy(String(S.consents.views)))} · <button class="link-btn" id="revokeViews">Отозвать</button></span>` : `<span class="small muted nowrap">не дано</span>`}</div>
       <p class="small muted" style="margin:10px 0">Мы не продаём данные и не показываем политическую рекламу. <a href="privacy.html" target="_blank" rel="noopener">Как мы обращаемся с данными</a></p>
       <div class="row"><button class="btn ghost small" id="exportBtn">${ic("download")} Мои данные</button><button class="btn ghost small" id="wipeBtn" style="color:var(--bad)">Удалить всё</button></div></div>
       <div class="card"><h3>Удобство</h3>
         <div class="switch"><span class="small">Крупный шрифт</span><button class="btn ghost small" data-font-toggle aria-pressed="${bigFont()}">${bigFont() ? "Включён" : "Выключен"}</button></div>
-        <div class="switch"><span class="small">Тема</span><button class="btn ghost small" data-theme-toggle>${ic("theme")} Сменить</button></div></div></aside></div>`;
+        <div class="switch"><span class="small">Тема</span><button class="btn ghost small" data-theme-toggle>${ic("theme")} Сменить</button></div></div>
+      <div class="card"><h3>Демо-приложение</h3><div class="row"><button class="btn ghost small" type="button" data-tour-start>${ic("play")} Демо-тур</button>
+        <button class="btn ghost small" type="button" data-qr>${ic("phone")} Открыть на телефоне</button></div></div></aside></div>`;
   };
   binders.profile = () => {
     $$("[data-priv]").forEach((s) => s.addEventListener("change", () => { S.privacy[s.dataset.priv] = s.value; save(); toast("Сохранено"); }));
@@ -856,15 +873,15 @@
       <div class="card"><div class="row"><h3 style="margin:0">Подписчики</h3><span class="spacer"></span><span class="small muted">по неделям</span></div>${lineChart(K.weeks, K.followersByWeek)}</div>
       <div class="card" id="qqueue"><h3>Вопросы жителей</h3>
         ${open.map((q) => `<div class="q-item"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div class="q-sup">${ic("thumb")}<b>${q.support}</b></div>
-          <div style="flex:1"><b>${esc(q.text)}</b><div class="small muted">${esc(q.author)} · ${topicName(q.topic)}</div>
-          <textarea class="q-ans" data-qa-text="${q.id}" placeholder="Ваш публичный ответ"></textarea>
-          <div class="row" style="margin-top:8px"><button class="btn ghost small" data-draft="${q.id}">${ic("spark")} Черновик ИИ</button><span class="spacer"></span><button class="btn small" data-answer="${q.id}">Ответить</button></div></div></div></div>`).join("") || `<p class="muted">Все вопросы отвечены.</p>`}
+          <div style="flex:1"><b>${esc(q.text)}</b><div class="small muted">${esc(q.author)} · ${esc(topicName(q.topic))}</div>
+          <textarea class="q-ans" data-qa-text="${esc(q.id)}" placeholder="Ваш публичный ответ"></textarea>
+          <div class="row" style="margin-top:8px"><button class="btn ghost small" data-draft="${esc(q.id)}">${ic("spark")} Черновик ИИ</button><span class="spacer"></span><button class="btn small" data-answer="${esc(q.id)}">Ответить</button></div></div></div></div>`).join("") || `<p class="muted">Все вопросы отвечены.</p>`}
         ${done.length ? `<details style="margin-top:10px"><summary class="small" style="cursor:pointer;font-weight:600">Отвечено: ${done.length}</summary>${done.map((q) => `<div class="arg" style="margin-top:8px"><b>${esc(q.text)}</b><div class="small" style="margin-top:6px">${esc(S.answered[q.id])}</div></div>`).join("")}</details>` : ""}</div>
     </div>
     <aside class="rail">
       <div class="card"><h3>Что волнует округ</h3>${K.concerns.map(([n, v]) => `<div class="hbar" title="${esc(n)}: ${v}%"><div class="row" style="justify-content:space-between"><span class="small">${esc(n)}</span><b class="small">${v}%</b></div><div class="bar"><span style="width:${v / maxC * 100}%"></span></div></div>`).join("")}</div>
       <div class="card"><h3>Инициативы</h3>${K.pendingInitiatives.map((i) => `<div class="q-item"><b class="small">${esc(i.title)}</b><div class="small muted">${fmt(i.support)} подписей</div>
-        ${S.answered[i.id] ? `<span class="chip ok">Ответ опубликован</span>` : i.daysLeft !== null ? `<div class="row" style="margin-top:6px"><span class="chip warn">${i.daysLeft} дн. на ответ</span><span class="spacer"></span><button class="btn small" data-init-ans="${i.id}">Ответить</button></div>` : `<span class="chip">Порог не достигнут</span>`}</div>`).join("")}</div>
+        ${S.answered[i.id] ? `<span class="chip ok">Ответ опубликован</span>` : i.daysLeft !== null ? `<div class="row" style="margin-top:6px"><span class="chip warn">${i.daysLeft} дн. на ответ</span><span class="spacer"></span><button class="btn small" data-init-ans="${esc(i.id)}">Ответить</button></div>` : `<span class="chip">Порог не достигнут</span>`}</div>`).join("")}</div>
       <p class="small muted">Кабинет бесплатен для всех кандидатов — равные условия.</p>
     </aside></div>`;
   };
@@ -894,7 +911,9 @@
     return hex.slice(0, 12).toUpperCase().replace(/(.{4})(?!$)/g, "$1-");
   }
   const B = D.budget, A = D.admin;
-  const rub = (n) => (n / 1e6).toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + " млн ₽";
+  const mln = (n) => (n / 1e6).toLocaleString("ru-RU", { maximumFractionDigits: 1 });
+  const rub = (n) => mln(n) + " млн ₽";
+  const budgetSpent = () => B.projects.reduce((sum, p) => sum + (S.pb.picks.includes(p.id) ? p.cost : 0), 0);
   const dShort = (iso) => { const d = new Date(iso + "T00:00:00"); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
   const stageIdx = () => { const i = B.stages.findIndex((s) => todayISO >= s.from && todayISO <= s.to); return i < 0 ? 2 : i; };
   const pbVotes = (p) => p.votes + (S.pb.submitted && S.pb.picks.includes(p.id) ? 1 : 0);
@@ -905,35 +924,48 @@
     return { win, left };
   }
   const LAST_ST = { done: ["Готово", "ok"], progress: ["Работы идут", "warn"], contract: ["Заключён контракт", ""] };
-  let pbTab = "vote";
+  let pbTab = "vote", pbSubmitting = false;
   function stagesHTML() {
     const cur = stageIdx();
-    return `<div class="stages">${B.stages.map((s, i) => `<div class="stage ${i < cur ? "done" : i === cur ? "cur" : ""}"><i></i><b>${s.name}</b><span>${dShort(s.from)} — ${dShort(s.to)}</span></div>`).join("")}</div>`;
+    return `<div class="stages">${B.stages.map((s, i) => `<div class="stage ${i < cur ? "done" : i === cur ? "cur" : ""}"><i></i><b>${esc(s.name)}</b><span>${dShort(s.from)} — ${dShort(s.to)}</span></div>`).join("")}</div>`;
   }
   views.budget = () => {
-    const picks = S.pb.picks, spent = B.projects.filter((p) => picks.includes(p.id)).reduce((a, p) => a + p.cost, 0);
-    const voteEnd = B.stages[2].to, daysToEnd = Math.max(0, Math.round((new Date(voteEnd + "T23:59:59") - new Date()) / 864e5));
+    const picks = S.pb.picks, spent = budgetSpent(), remaining = B.total - spent;
     const { win, left } = pbWinners(), maxV = Math.max(...B.projects.map(pbVotes));
-    const tabs = `<div class="seg" style="margin:14px 0"><button data-pbtab="vote" class="${pbTab === "vote" ? "active" : ""}">Голосование</button><button data-pbtab="results" class="${pbTab === "results" ? "active" : ""}">Итоги сейчас</button><button data-pbtab="last" class="${pbTab === "last" ? "active" : ""}">Прошлый год</button></div>`;
+    const tabs = `<div class="seg budget-tabs" role="group" aria-label="Виды бюджета">${[["vote", "Голосование"], ["results", "Итоги сейчас"], ["last", "Прошлый год"]].map(([id, title]) =>
+      `<button data-pbtab="${id}" aria-pressed="${pbTab === id}" class="${pbTab === id ? "active" : ""}">${title}</button>`).join("")}</div>`;
     let body = "";
     if (pbTab === "vote") {
-      body = `<div id="pb3d" class="pb-3d-slot"></div>
-      <div class="card pb-meter" id="pbMeter">
-        ${S.pb.submitted ? `<div class="row"><span class="chip ok">${ic("check")} Ваш голос учтён</span><span class="small muted">Выбрано проектов: ${picks.length} на ${rub(spent)}</span></div>
+      body = `<div class="budget-layout">
+        <div class="budget-map-card"><div id="budget-map-slot" class="budget-map-slot" role="region" aria-label="Карта проектов Махачкалы"></div>
+          <div class="map-credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap (ODbL)</a> · Высоты: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen/AWS</a>, USGS</div>
+        </div>
+        <section class="budget-panel" aria-label="Выбор проектов">
+          ${tabs}
+          <div class="purse" id="pbMeter" aria-live="polite">
+          ${S.pb.submitted ? `<div class="row"><span class="chip ok">${ic("check")} Ваш голос учтён</span><span class="small muted">Выбрано проектов: ${picks.length} на ${rub(spent)}</span></div>
           ${S.pb.receipt ? `<div class="receipt"><span class="small muted">Квитанция</span><code id="receiptCode">${esc(S.pb.receipt)}</code><button class="btn ghost small" id="receiptCopy">Скопировать</button></div>
           <div class="small muted">По квитанции можно проверить, что голос попал в журнал, — она не раскрывает, за что вы голосовали.</div>` : ""}`
-        : `<div class="row"><div style="flex:1;min-width:200px"><div class="row" style="justify-content:space-between"><b>Ваша корзина: ${rub(spent)}</b><span class="small muted">из ${rub(B.total)}</span></div>
-            <div class="bar" style="margin-top:8px;height:8px"><span style="width:${spent / B.total * 100}%"></span></div></div>
-            <button class="btn" id="pbSubmit" ${picks.length ? "" : "disabled"}>Отдать голос</button></div>
-          <div class="small muted" style="margin-top:8px">Выберите проекты, которые помещаются в бюджет. Голосование закончится через ${daysToEnd} ${plural(daysToEnd, "день", "дня", "дней")}.</div>`}
-      </div>
-      <div class="grid three" style="margin-top:14px">${B.projects.map((p) => {
-        const on = picks.includes(p.id), tooMuch = !on && spent + p.cost > B.total;
-        return `<div class="card init-card pb-card ${on ? "picked" : ""}"><div class="pb-media">${p.photo ? mediaImg(p.photo, 700) : `<div class="pb-noimg">${ic("pin")}</div>`}
-            <span class="pm-tag">${topicName(p.topic)}</span><span class="pb-price">${rub(p.cost)}</span>${on ? `<span class="pb-on" aria-hidden="true">${ic("check")}</span>` : ""}</div>
-          <div class="in"><h3>${esc(p.title)}</h3><div class="small muted">${esc(p.author)}</div><span class="spacer"></span>
-          ${S.pb.submitted ? `<div class="small muted">${fmt(pbVotes(p))} голосов</div>` : `<button class="btn small ${on ? "" : "ghost"}" data-pick-pb="${p.id}" ${tooMuch ? "disabled title=\"Не помещается в остаток бюджета\"" : ""}>${on ? `${ic("check")} В корзине` : tooMuch ? "Не помещается" : `${ic("plus")} В корзину`}</button>`}</div></div>`;
-      }).join("")}</div>`;
+          : `<p class="purse-left"><span class="purse-value">${mln(remaining)}</span> <span>млн ₽ осталось</span></p>
+            <p class="purse-sub">Из ${rub(B.total)}. ${picks.length ? `Выбрано ${picks.length} ${plural(picks.length, "проект", "проекта", "проектов")} на ${rub(spent)}.` : "Выберите один или несколько проектов."}</p>`}
+          <div class="purse-segments" aria-hidden="true">${B.projects.filter(p => picks.includes(p.id)).map(p =>
+            `<span title="${esc(p.title)}" style="flex:${p.cost}"><span>${esc(p.short)}</span></span>`).join("")}
+            ${remaining > 0 ? `<span class="purse-rest" style="flex:${remaining}"></span>` : ""}</div>
+          </div>
+          <ul class="budget-projects">${B.projects.map(p => {
+            const on = picks.includes(p.id), missing = !on && !S.pb.submitted ? p.cost - remaining : 0;
+            const row = `<span class="budget-check" aria-hidden="true">${on ? ic("check") : ""}</span>
+              <span class="budget-project-text"><b>${esc(p.title)}</b><span class="budget-meta">${esc(p.place)} · ${fmt(pbVotes(p))} голосов</span>
+              ${missing > 0 ? `<span class="budget-missing">Не хватает ${rub(missing)}. Снимите другой проект.</span>` : ""}</span>
+              <span class="budget-price">${mln(p.cost)} <small>млн ₽</small></span>`;
+            return `<li>${S.pb.submitted ? `<div class="budget-project ${on ? "picked" : ""}">${row}</div>`
+              : `<button type="button" class="budget-project ${on ? "picked" : ""} ${missing > 0 ? "over" : ""}" data-pick-pb="${esc(p.id)}" aria-pressed="${on}" ${missing > 0 || pbSubmitting ? "disabled" : ""}>${row}</button>`}</li>`;
+          }).join("")}</ul>
+        </section></div>
+        ${!S.pb.submitted ? `<div class="budget-submit">
+          <div class="budget-submit-summary"><span>${picks.length ? `${picks.length} ${plural(picks.length, "проект", "проекта", "проектов")}, ${mln(spent)} из ${rub(B.total)}` : "Ничего не выбрано"}</span>
+            <div class="bar" aria-hidden="true"><span style="width:${spent / B.total * 100}%"></span></div></div>
+          <button type="button" class="btn" id="pbSubmit" ${picks.length && !pbSubmitting ? "" : "disabled"}>Отдать голос</button></div>` : ""}`;
     } else if (pbTab === "results") {
       body = `<div class="card pad0">${[...B.projects].sort((a, b) => pbVotes(b) - pbVotes(a)).map((p, i) => `<div class="rank-row ${win.includes(p.id) ? "win" : ""}">
         <span class="rank-n">${i + 1}</span><div style="flex:1;min-width:0"><div class="row" style="justify-content:space-between"><b>${esc(p.title)}</b><span class="small">${rub(p.cost)}</span></div>
@@ -950,78 +982,138 @@
       body = `<div class="card">${B.lastYear.map((p) => `<div class="promise"><div><b>${esc(p.title)}</b><div class="small muted">${rub(p.cost)}</div></div>
         <span class="chip ${LAST_ST[p.status][1]}">${LAST_ST[p.status][0]}</span><div class="bar" style="grid-column:1/-1"><span style="width:${p.progress}%"></span></div></div>`).join("")}</div>`;
     }
-    return pageHead("Бюджет района", `${esc(B.title)} · ${rub(B.total)} решают жители`) + stagesHTML() + tabs + body;
+    return pageHead("Бюджет района", `${esc(B.title)} · ${rub(B.total)} решают жители`) +
+      (pbTab === "vote" ? "" : tabs) + body +
+      `<details class="budget-stages"><summary>Этапы голосования</summary>${stagesHTML()}</details>`;
   };
-  /* 3D-макет района над проектами: один на всё время работы приложения, при перерисовке экрана переезжает в новый слот.
-     Библиотека 3D (scene.bundle.js) загружается только при первом открытии бюджета. */
-  const PB3D_SHORT = { b1: "Светофор у школы", b2: "Автобус до Тарки", b3: "Свет у Ак-Гёль", b4: "Навесы на остановках", b5: "Площадка для собак", b7: "Двор на Петра Первого", b8: "Велодорожка" };
-  let pb3d = null, pb3dEl = null, pb3dLoading = false;
-  const pb3dPhone = () => matchMedia("(max-width: 860px)").matches;
-  function pb3dToggle(id) {
-    if (!/^#\/budget/.test(location.hash)) { location.hash = "#/budget"; return; }   // в ленте метка ведёт в бюджет
-    if (S.pb.submitted) return toast("Голос уже учтён — корзину не изменить");
-    const b = $(`[data-pick-pb="${CSS.escape(id)}"]`);
-    if (!b) return;
-    if (b.disabled) return toast("Не помещается в остаток бюджета");
-    b.click();
-  }
-  function pb3dCreate() {
-    if (pb3d || !window.VC3D) return;
-    try {
-      if (!window.VC3D.supported()) return;
-      pb3dEl = document.createElement("div"); pb3dEl.className = "m3d pb-3d";
-      pb3dEl.innerHTML = `<div class="m3d-ui"><button class="m3d-eve" type="button" aria-pressed="false"><span>Вечер</span></button></div><p class="m3d-hint">Нажмите на цену, чтобы добавить проект в корзину</p>`;
-      pb3d = window.VC3D.maquette(pb3dEl, {
-        label: "Условный 3D-макет района Махачкалы. Проекты из вашей корзины показаны зелёным.",
-        projects: B.projects.filter((p) => PB3D_SHORT[p.id]).map((p) => ({ id: p.id, price: rub(p.cost).replace(" ₽", ""), short: PB3D_SHORT[p.id] })),
-        selected: S.pb.picks, onToggle: pb3dToggle,
-        // На телефоне макет повёрнут так, что река идёт сверху вниз, — так он крупнее на вертикальном экране
-        yaw: pb3dPhone() ? 1.25 : undefined, pitch: pb3dPhone() ? 0.78 : undefined,
-        fitScale: (w, h) => (w / h > 1.6 ? 0.8 : h > w * 1.05 ? 0.94 : w < 560 ? 1.12 : 1.14)
-      });
-      if (!pb3d) { pb3dEl = null; return; }
-      const eve = $(".m3d-eve", pb3dEl);
-      const paint = () => { const on = pb3d.isEvening(); eve.setAttribute("aria-pressed", String(on)); $("span", eve).textContent = on ? "День" : "Вечер"; };
-      eve.addEventListener("click", () => { pb3d.setEvening(!pb3d.isEvening()); paint(); }); paint();
-    } catch (e) { pb3d = null; pb3dEl = null; }
-  }
-  function pb3dMount() {
-    const slot = $("#pb3d"); if (!slot) return;
-    if (!window.VC3D) {
-      if (pb3dLoading) return; pb3dLoading = true;
-      const s = document.createElement("script"); s.src = "assets/js/scene.bundle.js";
-      s.addEventListener("load", () => { if ($("#pb3d")) pb3dMount(); });
-      document.head.appendChild(s); return;
+  /* Карта переезжает в новый слот после render(), сохраняя камеру и контекст WebGL. */
+  const mapPhone = matchMedia("(max-width: 860px)");
+  const budgetMaps = new Map();
+  let districtDrawing, districtView;
+  const localDrawing = () => import("../relief/svg-map.js");
+  function mountDistrictMap() {
+    const slot = $("#district-map");
+    if (districtDrawing) {
+      slot.append(districtDrawing);
+      districtView?.setSelected(S.pb.picks);
+      return;
     }
-    pb3dCreate();
-    if (!pb3dEl) { slot.remove(); return; }
-    slot.appendChild(pb3dEl);
-    pb3d.setSelected(S.pb.picks);
-    $(".m3d-hint", pb3dEl).textContent = /^#\/budget/.test(location.hash) ? "Нажмите на цену, чтобы добавить проект в корзину" : "Нажмите на цену, чтобы открыть бюджет";
-  }
-  // Макет в ленте — только на телефоне: на компьютере бюджет есть в боковом меню.
-  function feed3dCard() {
-    if (!pb3dPhone()) return "";
-    const spent = B.projects.filter((p) => S.pb.picks.includes(p.id)).reduce((a, p) => a + p.cost, 0);
-    const line = S.pb.submitted ? "Ваш голос учтён" : spent ? `В корзине ${rub(spent)} из ${rub(B.total)}` : `Жители распределяют ${rub(B.total)}`;
-    return `<div class="feed-3d">
-      <div id="pb3d" class="pb-3d-slot"></div>
-      <a class="feed-budget-link" href="#/budget" data-go="#/budget"><span><b>Бюджет района</b><span class="feed-detail">${esc(line)}</span></span>${ic("chevron")}</a>
-    </div>`;
+    const drawing = document.createElement("div");
+    drawing.className = "district-drawing";
+    slot.append(drawing);
+    districtDrawing = drawing;
+    localDrawing().then(({ svgMap }) => svgMap(drawing)).then(view => {
+      districtView = view;
+      view.setSelected(S.pb.picks);
+    }).catch(() => { districtDrawing = null; });
   }
 
+  function toggleBudgetProject(id, control) {
+    if (S.pb.submitted || pbSubmitting) return;
+    const project = B.projects.find(p => p.id === id);
+    if (!project) return;
+    const index = S.pb.picks.indexOf(id);
+    if (index < 0 && budgetSpent() + project.cost > B.total) {
+      toast("Не хватает " + rub(budgetSpent() + project.cost - B.total));
+      return;
+    }
+    if (index < 0) S.pb.picks.push(id);
+    else S.pb.picks.splice(index, 1);
+    save();
+    const y = scrollY;
+    render();
+    scrollTo(0, y);
+    const focus = control?.isConnected ? control : $("[data-pick-pb='" + CSS.escape(id) + "']");
+    focus?.focus({ preventScroll: true });
+  }
+
+  function canUseWebGL() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    try {
+      const probe = document.createElement("canvas").getContext("webgl2");
+      if (!probe) return false;
+      probe.getExtension("WEBGL_lose_context")?.loseContext();
+      return true;
+    } catch (error) { return false; }
+  }
+
+  async function loadBudgetMap(view, mobile) {
+    const { frame } = view;
+    const onPick = (id, control) => {
+      if (frame.isConnected) toggleBudgetProject(id, control ?? (frame.contains(document.activeElement) ? document.activeElement : null));
+    };
+    if (canUseWebGL()) {
+      try {
+        const [{ createRelief }, { loadTerrain }] = await Promise.all([
+          import("../relief/relief.js"), import("../relief/terrain.js")
+        ]);
+        const map = await loadTerrain(mobile);
+        view.scene = createRelief(frame, { projects: B.projects, map, mobile, maxLabels: mobile ? 3 : 6, onPick });
+        view.scene.setMode("budget");
+        view.scene.setView(mobile ? { x: 129, y: 121, z: -30 } : { x: 114, y: 104, z: -59 }, { x: 5, y: 2, z: 7 }, true);
+      } catch (error) { frame.replaceChildren(); }
+    }
+    if (!view.scene) {
+      try {
+        const { svgMap } = await localDrawing();
+        const layer = document.createElement("div");
+        layer.className = "budget-svg";
+        view.scene = await svgMap(layer, { projects: B.projects, onPick });
+        frame.append(layer);
+        frame.dataset.reliefSource = "svg";
+      } catch (error) {
+        frame.textContent = "Карта недоступна. Проекты можно выбрать в списке.";
+      }
+    }
+    syncBudgetMap(view);
+  }
+
+  function syncBudgetMap(view) {
+    view.scene?.setTheme?.(theme());
+    view.scene?.setSelected(S.pb.picks);
+    const locked = S.pb.submitted || pbSubmitting;
+    for (const pin of $$(".tag[data-id], .fb-pin[role=button]", view.frame)) {
+      pin.setAttribute("aria-disabled", String(locked));
+      pin.setAttribute("aria-pressed", String(S.pb.picks.includes(pin.dataset.id)));
+      pin.tabIndex = locked ? -1 : 0;
+    }
+  }
+
+  function mountBudgetMap() {
+    const slot = $("#budget-map-slot");
+    if (!slot) return;
+    const mobile = mapPhone.matches;
+    let view = budgetMaps.get(mobile);
+    if (!view) {
+      const frame = document.createElement("div");
+      frame.className = "relief-map budget-map";
+      frame.id = "budget-map";
+      view = { frame, scene: null };
+      budgetMaps.set(mobile, view);
+      void loadBudgetMap(view, mobile);
+    }
+    if (view.frame.parentElement !== slot) slot.replaceChildren(view.frame);
+    syncBudgetMap(view);
+  }
+  mapPhone.addEventListener("change", mountBudgetMap);
+
   binders.budget = () => {
-    pb3dMount();
-    $$("[data-pbtab]").forEach((b) => b.addEventListener("click", () => { pbTab = b.dataset.pbtab; render(); }));
-    $$("[data-pick-pb]").forEach((b) => b.addEventListener("click", () => {
-      const id = b.dataset.pickPb, i = S.pb.picks.indexOf(id);
-      if (i >= 0) S.pb.picks.splice(i, 1); else S.pb.picks.push(id);
-      save(); const y = scrollY; render(); scrollTo(0, y);
+    mountBudgetMap();
+    $$("[data-pbtab]").forEach(b => b.addEventListener("click", () => {
+      pbTab = b.dataset.pbtab;
+      render();
+      $("[data-pbtab='" + pbTab + "']").focus({ preventScroll: true });
     }));
+    $$("[data-pick-pb]").forEach(b => b.addEventListener("click", () => toggleBudgetProject(b.dataset.pickPb, b)));
     const sub = $("#pbSubmit");
     if (sub) sub.addEventListener("click", async () => {
-      sub.disabled = true; S.pb.receipt = await makeReceipt(S.pb.picks);
-      S.pb.submitted = true; save(); addXP(10); award("voice"); pbTab = "vote"; render(); toast("Голос учтён. Сохраните квитанцию");
+      sub.disabled = true;
+      pbSubmitting = true;
+      S.pb.receipt = await makeReceipt(S.pb.picks);
+      pbSubmitting = false;
+      S.pb.submitted = true; save(); addXP(10); award("voice"); pbTab = "vote"; render();
+      $("#receiptCopy")?.focus({ preventScroll: true });
+      toast("Голос учтён. Сохраните квитанцию");
     });
     const cp = $("#receiptCopy");
     if (cp) cp.addEventListener("click", async () => { try { await navigator.clipboard.writeText(S.pb.receipt); toast("Квитанция скопирована"); } catch (e) { toast(S.pb.receipt); } });
@@ -1072,7 +1164,7 @@
     <div class="layout wide" style="margin-top:14px"><div class="stack">
       <div class="card"><div class="row"><h3 style="margin:0">Участники</h3><span class="spacer"></span><span class="small muted">по неделям</span></div>${lineChart(D.cabinet.weeks, A.participantsByWeek, "участников")}</div>
       <div class="card"><h3>С чем согласны все группы</h3><p class="small muted" style="margin-top:-4px">Можно включать в план — поддержка не менее 70% в каждой группе</p>
-        <div class="legend" style="margin-bottom:4px">${G.map((c, i) => `<span><i style="background:var(--c${i + 1})"></i>${c.short}</span>`).join("")}</div>
+        <div class="legend" style="margin-bottom:4px">${G.map((c, i) => `<span><i style="background:var(--c${i + 1})"></i>${esc(c.short)}</span>`).join("")}</div>
         <table class="diff-table"><tbody>${common.map((s) => `<tr><td>${esc(s.text)}</td><td class="nowrap">${agreeCells(s)}</td></tr>`).join("")}</tbody></table></div>
       <div class="card"><h3>Бюджет: проходят по итогам голосования</h3>
         ${winners.map((p) => `<div class="promise"><div><b>${esc(p.title)}</b><div class="small muted">${fmt(pbVotes(p))} голосов</div></div><b>${rub(p.cost)}</b></div>`).join("")}</div>
@@ -1080,7 +1172,7 @@
     <aside class="rail">
       <div class="card"><h3>Воронка бюджета</h3>${funnel.map(([l, v]) => `<div class="hbar"><div class="row" style="justify-content:space-between"><span class="small">${l}</span><b class="small">${v}</b></div><div class="bar"><span style="width:${v / B.ideas * 100}%"></span></div></div>`).join("")}</div>
       <div class="card"><h3>Кто голосует</h3><p class="small muted" style="margin-top:-4px">Доля групп среди голосующих и среди жителей</p>
-        ${G.map((c, i) => `<div class="hbar"><div class="row" style="justify-content:space-between"><span class="small"><i class="party-dot" style="background:var(--c${i + 1})"></i>${c.short}</span><span class="small">${B.turnout[i]}% / ${B.population[i]}%</span></div><div class="bar"><span style="width:${B.turnout[i] * 2}%;background:var(--c${i + 1})"></span></div></div>`).join("")}
+        ${G.map((c, i) => `<div class="hbar"><div class="row" style="justify-content:space-between"><span class="small"><i class="party-dot" style="background:var(--c${i + 1})"></i>${esc(c.short)}</span><span class="small">${B.turnout[i]}% / ${B.population[i]}%</span></div><div class="bar"><span style="width:${B.turnout[i] * 2}%;background:var(--c${i + 1})"></span></div></div>`).join("")}
         <span class="chip ${skew <= 5 ? "ok" : "warn"}">${skew <= 5 ? "Представлены все группы" : `Перекос до ${skew} п.п.`}</span></div>
       <div class="card" id="impactCard"><h3>Социальный эффект</h3><p class="small muted" style="margin-top:-4px">Показатели для отчёта перед жителями и грантодателем</p>
         ${impactRows().map(([v, l]) => `<div class="impact"><b>${v}</b><span class="small">${l}</span></div>`).join("")}
@@ -1176,7 +1268,7 @@
       <div class="info" style="margin-top:12px">${ic("pin")}<span>Ваш район в демо — <b>${esc(D.district)}</b>${ob.street ? `. Указанный адрес — «${esc(ob.street)}»` : ""}.</span></div>
       <button class="btn block" data-ob="profile">Дальше</button>`;
     else if (s === 3) body = `<h2>Что вам важно?</h2><p class="muted small">Выберите хотя бы две темы.</p>
-      <div class="picks">${D.topics.map((t) => `<button class="pick ${ob.interests.includes(t.id) ? "on" : ""}" data-pick="${t.id}">${t.name}</button>`).join("")}</div>
+      <div class="picks">${D.topics.map((t) => `<button class="pick ${ob.interests.includes(t.id) ? "on" : ""}" data-pick="${esc(t.id)}">${esc(t.name)}</button>`).join("")}</div>
       <button class="btn block" data-ob="interests" ${ob.interests.length < 2 ? "disabled" : ""}>Дальше</button>`;
     else if (s === 4) body = `<h2>Правила района</h2>
       <div class="ob-rule">${ic("lock")}<div><b>Ваши взгляды видны только вам</b></div></div>
@@ -1221,7 +1313,7 @@
     const r = anchor.getBoundingClientRect(), p = document.createElement("div");
     p.className = "layer notif-panel fade-in"; p.style.top = r.bottom + 8 + "px"; p.style.right = Math.max(8, innerWidth - r.right) + "px";
     p.innerHTML = `<div class="row"><b>Уведомления</b><span class="spacer"></span><button class="link-btn" data-readall>Прочитать все</button></div>
-      ${D.notifications.map((n) => `<a class="notif ${S.readNotifs[n.id] ? "" : "unread"}" href="${n.link}" data-nid="${n.id}"><span class="n-ico"></span><span style="flex:1">${esc(n.text)}<br><span class="small muted">${n.time} назад</span></span></a>`).join("")}`;
+      ${D.notifications.map((n) => `<a class="notif ${S.readNotifs[n.id] ? "" : "unread"}" href="${esc(n.link)}" data-nid="${esc(n.id)}"><span class="n-ico"></span><span style="flex:1">${esc(n.text)}<br><span class="small muted">${esc(n.time)} назад</span></span></a>`).join("")}`;
     document.body.appendChild(p);
     $$("[data-nid]", p).forEach((a) => a.addEventListener("click", () => { S.readNotifs[a.dataset.nid] = true; save(); closeLayers(); refreshShell(); }));
     $("[data-readall]", p).addEventListener("click", () => { D.notifications.forEach((n) => (S.readNotifs[n.id] = true)); save(); closeLayers(); refreshShell(); });
@@ -1242,7 +1334,7 @@
     const draw = () => {
       const v = q.value.trim().toLowerCase(); let last = "";
       const hits = v ? idx.filter((x) => (x.t + " " + x.s).toLowerCase().includes(v)).slice(0, 12) : idx.filter((x) => x.g === "Кандидаты");
-      out.innerHTML = hits.map((x) => { const h = x.g !== last ? `<div class="res-g">${x.g}</div>` : ""; last = x.g; return h + `<a class="res" href="${x.l}"><span class="res-i">${x.i}</span><span><b>${esc(x.t)}</b><br><span class="small muted">${esc(x.s.slice(0, 80))}</span></span></a>`; }).join("") || `<p class="empty">Ничего не нашлось</p>`;
+      out.innerHTML = hits.map((x) => { const h = x.g !== last ? `<div class="res-g">${esc(x.g)}</div>` : ""; last = x.g; return h + `<a class="res" href="${esc(x.l)}"><span class="res-i">${x.i}</span><span><b>${esc(x.t)}</b><br><span class="small muted">${esc(x.s.slice(0, 80))}</span></span></a>`; }).join("") || `<p class="empty">Ничего не нашлось</p>`;
       $$(".res", out).forEach((a) => a.addEventListener("click", closeLayers));
     };
     q.addEventListener("input", draw); draw(); q.focus();
@@ -1265,7 +1357,7 @@
 
   /* ================= ДЕМО-ТУР ================= */
   const TOUR = [
-    { r: "#/feed", sel: ".seg", t: "Лента района", x: "Наверху — то, что поддерживают все группы жителей, а не самое громкое." },
+    { r: "#/feed", sel: ".feed .seg", t: "Лента района", x: "Наверху — то, что поддерживают все группы жителей, а не самое громкое." },
     { r: "#/feed", sel: ".post .support", t: "Кто поддерживает", x: "Полоска показывает одобрение в каждой группе мнений. Спорные темы видны сразу." },
     { r: "#/feed", sel: "[data-sort=blind]", t: "Слепое пятно", x: "То, что обсуждают другие группы, но почти не видит ваша. Лекарство от эхо-камер." },
     { r: "#/budget", sel: "#pbMeter", t: "Бюджет района", x: "Жители сами распределяют 15 млн ₽: собирают корзину проектов в пределах бюджета. Так работает инициативное бюджетирование: по данным Минфина, в 81 регионе реализовано более 200 тыс. таких проектов." },
@@ -1281,15 +1373,16 @@
   function startTour() { if (!S.profile) finishOnboarding(DEMO_PROFILE()); tourStep = 0; showTour(); }
   function endTour() { tourStep = -1; $$(".tour").forEach((e) => e.remove()); }
   function showTour() {
-    const st = TOUR[tourStep];
+    const step = tourStep, st = TOUR[step];
     if (location.hash !== st.r) location.hash = st.r; else render();
     setTimeout(() => {
+      if (tourStep !== step) return;
       const el = $(st.sel.split(", ").map((s) => "#main " + s).join(", "));
       $$(".tour").forEach((e) => e.remove());
       const spot = document.createElement("div"); spot.className = "tour tour-spot";
       const tip = document.createElement("div"); tip.className = "tour tour-tip card";
       tip.innerHTML = `<div class="row"><span class="small muted">${tourStep + 1} из ${TOUR.length}</span><span class="spacer"></span><button class="link-btn" data-tour="end">Закрыть</button></div>
-        <h3 style="margin:8px 0 6px">${st.t}</h3><p class="small" style="margin:0 0 14px">${st.x}</p>
+        <h3 style="margin:8px 0 6px">${esc(st.t)}</h3><p class="small" style="margin:0 0 14px">${esc(st.x)}</p>
         <div class="row">${tourStep > 0 ? `<button class="btn ghost small" data-tour="prev">Назад</button>` : ""}<span class="spacer"></span><button class="btn small" data-tour="next">${tourStep === TOUR.length - 1 ? "Готово" : "Дальше"}</button></div>`;
       document.body.append(spot, tip);
       if (el && innerWidth <= 860) { el.scrollIntoView({ block: "start", behavior: "instant" }); scrollBy(0, -70); }
@@ -1299,9 +1392,10 @@
         const r = el.getBoundingClientRect(), p = 8, h = Math.min(r.height, innerHeight * 0.6);
         Object.assign(spot.style, { top: r.top - p + "px", left: r.left - p + "px", width: r.width + p * 2 + "px", height: h + p * 2 + "px" });
         if (innerWidth > 860) {
-          const below = r.top + h + 20;
-          tip.style.left = Math.max(16, Math.min(innerWidth - 376, r.left)) + "px";
-          tip.style.top = (below + 190 < innerHeight ? below : Math.max(16, r.top - 200)) + "px";
+          const below = r.top + h + 20, tipHeight = tip.offsetHeight;
+          tip.style.left = Math.max(16, Math.min(innerWidth - tip.offsetWidth - 16, r.left)) + "px";
+          const limit = innerHeight - tipHeight - 12;
+          tip.style.top = Math.max(12, Math.min(limit, below <= limit ? below : r.top - tipHeight - 16)) + "px";
         }
       }
       $$("[data-tour]", tip).forEach((b) => b.addEventListener("click", () => {
@@ -1314,26 +1408,32 @@
   window.addEventListener("resize", () => { if (tourStep >= 0) showTour(); });
 
   document.addEventListener("click", (e) => {
+    if (!headerMenu.contains(e.target) || e.target.closest("[data-qr], [data-tour-start]")) headerMenu.open = false;
     if (e.target.closest("[data-search]")) return openSearch();
     const bell = e.target.closest("[data-bell]"); if (bell) return openNotifs(bell);
     if (e.target.closest("[data-qr]")) return openQR();
-    if (e.target.closest("[data-tour-start]")) { $("#sidebar").classList.remove("open"); return startTour(); }
+    if (e.target.closest("[data-tour-start]")) return startTour();
     if (e.target.closest("[data-font-toggle]")) {
       const on = !bigFont(); if (on) document.documentElement.dataset.size = "lg"; else delete document.documentElement.dataset.size;
       try { localStorage.setItem("vc-font", on ? "lg" : ""); } catch (err) { /* ignore */ } render(); return;
     }
     if (e.target.closest("[data-theme-toggle]")) {
-      const next = getComputedStyle(document.documentElement).colorScheme === "dark" ? "light" : "dark";
-      applyTheme(next); try { localStorage.setItem("vc-theme", next); } catch (err) { /* ignore */ } return;
+      const next = theme() === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
+      refreshShell();
+      budgetMaps.forEach(view => view.scene?.setTheme(next));
+      try { localStorage.setItem("vc-theme", next); } catch (err) { /* ignore */ } return;
     }
     if (e.target.closest("[data-skip]")) { $("#main").focus(); return; }
     const go = e.target.closest("[data-go]:not(a[href])"); if (go) { location.hash = go.dataset.go; return; }
     if (!e.target.closest(".notif-panel")) $$(".notif-panel").forEach((p) => p.remove());
-    if (!e.target.closest("#sidebar") && !e.target.closest("#menuBtn")) $("#sidebar").classList.remove("open");
   });
   document.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openSearch(); }
-    if (e.key === "Escape") { closeLayers(); if (tourStep >= 0) endTour(); }
+    if (e.key === "Escape") {
+      if (headerMenu.open) { headerMenu.open = false; $("summary", headerMenu).focus(); }
+      closeLayers(); if (tourStep >= 0) endTour();
+    }
     const modal = $(".modal-bg .modal");   // фокус не уходит из открытого окна за его пределы
     if (modal && e.key === "Tab") {
       const f = $$("a[href], button, input, select, textarea", modal).filter((x) => !x.disabled);
@@ -1347,7 +1447,33 @@
   });
 
   /* ================= МАРШРУТИЗАЦИЯ ================= */
-  const navOf = { candidate: "candidates", group: "groups", lesson: "academy", report: "admin" };
+  const sections = [
+    { title: "Район", icon: "home", tabs: [["feed", "Лента"], ["calendar", "События"]] },
+    { title: "Решения", icon: "consensus", tabs: [["budget", "Бюджет"], ["consensus", "Карта согласия"], ["initiatives", "Инициативы"], ["polls", "Опросы"]] },
+    { title: "Выборы", icon: "compass", tabs: [["compass", "Компас"], ["candidates", "Кандидаты"], ["promises", "Обещания"], ["groups", "Группы и дебаты"]] },
+    { title: "Помощник", icon: "comment", tabs: [["assistant", "Помощник"], ["academy", "Академия"]] },
+    { title: "Профиль", icon: "profile", tabs: [["profile", "Профиль"], ["admin", "Администрация"], ["report", "Отчёт для совета"], ["cabinet", "Кабинет кандидата"]] }
+  ];
+  const navOf = { candidate: "candidates", group: "groups", lesson: "academy" };
+  const sectionLinks = sections.map(({ title, icon, tabs }) => `<a href="#/${tabs[0][0]}">${ic(icon)}<span>${title}</span></a>`).join("");
+  $("#nav").innerHTML = sectionLinks;
+  $("#tabbar").innerHTML = sectionLinks;
+  function renderNavigation(route) {
+    const activeTab = navOf[route] || route;
+    const section = sections.find(s => s.tabs.some(([tab]) => tab === activeTab));
+    const activeHref = "#/" + section.tabs[0][0];
+    $$("#nav a, #tabbar a").forEach(a => {
+      if (a.getAttribute("href") === activeHref) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+    const tabs = $("#subnav");
+    tabs.setAttribute("aria-label", `Подразделы «${section.title}»`);
+    tabs.innerHTML = section.tabs.map(([tab, title]) =>
+      `<a href="#/${tab}"${tab === activeTab ? ' aria-current="page"' : ""}>${title}</a>`).join("");
+    const link = tabs.querySelector("[aria-current]");
+    if (link.offsetLeft + link.offsetWidth > tabs.clientWidth) tabs.scrollLeft = link.offsetLeft - 8;
+    else tabs.scrollLeft = 0;
+  }
   let lastRoute = "";
   function render() {
     clearTimers();
@@ -1357,11 +1483,13 @@
     if (!Object.prototype.hasOwnProperty.call(views, route)) route = "feed";   // не пускаем «toString», «__proto__» и т. п.
     if (route === "compass" && arg === "retake" && lastRoute.indexOf("compass") !== 0) cq = 0;
     if (route !== "initiatives" && editorHandle) { editorHandle.destroy(); editorHandle = null; initForm = false; }
-    $("#main").innerHTML = views[route](arg);
+    const main = $("#main");
+    main.dataset.route = route;
+    main.innerHTML = views[route](arg);
     if (binders[route]) binders[route](arg);
-    $$("#nav a, #tabbar a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#/" + (navOf[route] || route)));
+    if (lastRoute !== route + (arg || "")) renderNavigation(route);
     if (lastRoute !== route + (arg || "")) {
-      window.scrollTo(0, 0); $("#sidebar").classList.remove("open");
+      window.scrollTo(0, 0); headerMenu.open = false;
       if (lastRoute && tourStep < 0) $("#main").focus({ preventScroll: true });   // скринридер услышит новый экран
     }
     lastRoute = route + (arg || "");

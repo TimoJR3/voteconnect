@@ -8,7 +8,7 @@ const PAGES = ["index.html", "app.html", "investors.html", "privacy.html"];
 const OWN_JS = ["assets/js/app.js", "assets/js/data.js", "assets/js/icons.js", "assets/js/sanitize.js", "assets/js/docs.js", "sw.js"];
 // Главная «Рельеф»: 3D-карта грузит свои файлы (data/*.bin, fallback.svg) с того же сайта, поэтому её не проверяем в SEC-23
 const RELIEF_JS = ["assets/relief/landing.js", "assets/relief/relief.js", "assets/relief/map-scene.js", "assets/relief/map-data.js",
-  "assets/relief/terrain.js", "assets/relief/procedural.js", "assets/relief/theme-init.js"];
+  "assets/relief/terrain.js", "assets/relief/procedural.js", "assets/relief/theme-init.js", "assets/relief/svg-map.js"];
 
 function repoFiles(dir = ROOT, out = []) {
   for (const name of fs.readdirSync(dir)) {

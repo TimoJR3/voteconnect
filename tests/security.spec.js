@@ -39,19 +39,21 @@ async function onboard(page, { street, phone, name }) {
   await page.click("[data-pick=transport]"); await page.click("[data-pick=eco]"); await page.click("[data-ob=interests]");
   await page.check("#obAgree"); await page.click("[data-ob=finish]");
   await page.click('a[data-ob=enter][href="#/feed"]');
-  await expect(page.locator("#main h1")).toHaveText("Лента района");
+  await expect(page.locator('#main[data-route="feed"] #district-feed-title')).toHaveText("Лента района");
 }
 
 test.describe("Утечка данных", () => {
-  test("SEC-01 Ни одного запроса к сторонним серверам на всех страницах и экранах", async ({ page }) => {
+  test("SEC-01 Ни одного запроса к сторонним серверам на всех страницах и экранах", async ({ page, baseURL }) => {
     const reqs = recordRequests(page);
     await page.goto("/index.html"); await page.goto("/investors.html"); await page.goto("/privacy.html");
     await demo(page);
     for (const r of APP_ROUTES) await go(page, `#/${r}`);
     await page.keyboard.press("Control+K"); await page.fill("#q", "автобус"); await page.keyboard.press("Escape");
-    await page.click("[data-qr]"); await expect(page.locator("#qr svg")).toBeVisible(); await page.keyboard.press("Escape");
+    await page.locator("#header-menu summary").click();
+    await page.click("#header-menu [data-qr]");
+    await expect(page.locator("#qr svg")).toBeVisible(); await page.keyboard.press("Escape");
     await go(page, "#/initiatives"); await page.click("#newInit"); await expect(page.locator("#editorBox [data-slate-editor]").first()).toBeVisible();
-    const foreign = reqs.filter((r) => /^(https?|wss?):/.test(r.url) && new URL(r.url).host !== "127.0.0.1:4173");
+    const foreign = reqs.filter((r) => /^(https?|wss?):/.test(r.url) && new URL(r.url).origin !== new URL(baseURL).origin);
     expect(foreign, "запросы к сторонним серверам").toEqual([]);
   });
 
@@ -269,8 +271,13 @@ test.describe("Выгрузки, ссылки и заголовки", () => {
     page.on("pageerror", (e) => errors.push(e.message));
     await demo(page);
     for (const r of APP_ROUTES) await go(page, `#/${r}`);
-    await page.click("[data-tour-start]");
-    for (let i = 0; i < 11; i++) { const next = page.locator("[data-tour=next]"); if (!(await next.count())) break; await next.click(); await page.waitForTimeout(200); }
+    await page.locator("#header-menu summary").click();
+    await page.click("#header-menu [data-tour-start]");
+    for (let i = 1; i <= 11; i++) {
+      await expect(page.locator(".tour-tip")).toContainText(`${i} из 11`);
+      await page.locator("[data-tour=next]").click();
+    }
+    await expect(page.locator(".tour-tip")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

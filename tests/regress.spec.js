@@ -47,7 +47,7 @@ test.describe("Регрессии", () => {
     const errors = watchErrors(page);
     await demo(page);
     for (const h of ["#/toString", "#/valueOf", "#/__proto__", "#/constructor/x", "#/hasOwnProperty"]) {
-      await go(page, h); await expect(page.locator("#main h1")).toHaveText("Лента района");
+      await go(page, h); await expect(page.locator('#main[data-route="feed"] #district-feed-title')).toHaveText("Лента района");
     }
     await go(page, "#/candidate/nobody"); await page.click('[data-ct="eco"]');
     await expect(page.locator('[data-ct="eco"]')).toHaveClass(/active/);   // фильтр списка работает
@@ -143,17 +143,19 @@ test.describe("Регрессии", () => {
     await expect(page.locator("#pbMeter")).toBeVisible();
     expect(errors).toEqual([]);
   });
-  test("REG-11 На телефоне макет есть в ленте и в бюджете, метки работают", async ({ page }) => {
+  test("REG-11 На телефоне мини-карта ведёт в бюджет, SVG-маяки работают", async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await demo(page, "#/feed");
     await expect(page.locator("#main .page-head .sub")).toHaveText("Махачкала, Республика Дагестан · демо");
-    await expect(page.locator(".feed-3d .m3d-pin")).toHaveCount(7, { timeout: 10000 });
-    await page.locator('.feed-3d .m3d-pin[data-id="b1"] .m3d-pin-in').click();   // в ленте метка открывает бюджет
+    await expect(page.locator("#district-map .fb-pin")).toHaveCount(8, { timeout: 10000 });
+    await page.getByRole("link", { name: "Выбрать проекты" }).click();
     await expect(page).toHaveURL(/budget/);
-    await page.locator('.pb-3d .m3d-pin[data-id="b1"] .m3d-pin-in').click();     // в бюджете — кладёт проект в корзину
+    const pin = page.locator('#budget-map[data-relief-source="svg"] .fb-pin[data-id="b1"]');
+    await pin.press("Enter");
     await expect(page.locator("#pbMeter")).toContainText("1,8 млн");
-    await expect(page.locator('.pb-3d .m3d-pin[data-id="b1"]')).toHaveClass(/on/);
+    await expect(pin).toHaveAttribute("aria-pressed", "true");
     expect(errors).toEqual([]);
   });
 });

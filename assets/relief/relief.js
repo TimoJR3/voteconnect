@@ -128,7 +128,7 @@ function makeProceduralScene(scene, mobile) {
 
 export function createRelief(host, opts = {}) {
   const o = Object.assign({ projects: [], interactive: true, labels: true, maxLabels: 8, onPick: null, onHover: null }, opts);
-  const mobile = matchMedia('(max-width: 720px)').matches;
+  const mobile = o.mobile ?? matchMedia('(max-width: 720px)').matches;
   const { height } = o.map ?? procedural;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 1.75));
