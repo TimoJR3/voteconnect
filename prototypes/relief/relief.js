@@ -1,23 +1,22 @@
-import * as THREE from 'three';
-import { W, D, height, coastX, cityMask, LAKE, LAKE_LEVEL, PLACES, PROMENADE, MAP_LABELS } from './terrain.js';
+import * as THREE from './vendor/three.module.min.js';
+import * as procedural from './procedural.js';
+import { makeRealScene } from './map-scene.js';
 
-export function webglOK() {
-  if (/[?&]nogl/.test(location.search)) return false;
-  try { const c = document.createElement('canvas'); return !!c.getContext('webgl2'); } catch { return false; }
-}
+const { W, D, coastX, cityMask, LAKE, LAKE_LEVEL, PLACES, PROMENADE, MAP_LABELS } = procedural;
+
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const THEMES = {
   light: {
-    land: '#f7f8f6', shadow: '#c9d3d6', contour: '#7f959c', contourA: 0.55, grid: '#6d8088', gridA: 0.32,
+    land: '#f7f8f6', shadow: '#bdcbd0', contour: '#536e78', contourA: 0.56, grid: '#647a84', gridA: 0.64,
     sea: '#c4d6dc', seaDeep: '#a9c2ca', seaLine: '#7f9fab', sheen: '#ffffff', lake: '#a9c4cc',
-    building: '#e9eeee', glow: '#0f7c72', additive: false, dot: '#5b7078', dotHot: '#0f7c72',
+    building: '#f6f7f4', glow: '#0f7c72', additive: false, dot: '#5b7078', dotHot: '#0f7c72',
     c: ['#c07a12', '#2f6db5', '#a0428c'], hemi: ['#ffffff', '#b8c4c8'],
   },
   dark: {
-    land: '#1f2c3d', shadow: '#0c131d', contour: '#4b6580', contourA: 0.6, grid: '#e2b36e', gridA: 0.38,
-    sea: '#0d1928', seaDeep: '#08111c', seaLine: '#24405a', sheen: '#9fc4dc', lake: '#132a3d',
-    building: '#26354a', glow: '#6fe3d2', additive: true, dot: '#7d93a8', dotHot: '#6fe3d2',
+    land: '#2d4056', shadow: '#142033', contour: '#79a0bb', contourA: 0.52, grid: '#d8a76a', gridA: 0.48,
+    sea: '#203b50', seaDeep: '#122535', seaLine: '#6c9eb5', sheen: '#9fc4dc', lake: '#477082',
+    building: '#8fa5bc', glow: '#6fe3d2', additive: true, dot: '#7d93a8', dotHot: '#6fe3d2',
     c: ['#e9a64a', '#79a6ec', '#d985c6'], hemi: ['#8fa6c4', '#0b111a'],
   },
 };
@@ -40,30 +39,13 @@ function getTerrainGeo(seg) {
   const g = new THREE.PlaneGeometry(W, D, seg, Math.round(seg * D / W));
   g.rotateX(-Math.PI / 2);
   const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
+  for (let i = 0; i < p.count; i++) p.setY(i, procedural.height(p.getX(i), p.getZ(i)));
   g.computeVertexNormals();
   return (terrainGeo = g);
 }
 
-export function createRelief(host, opts = {}) {
-  const o = Object.assign({ projects: [], interactive: true, labels: true, drift: false, maxLabels: 8, onPick: null, onHover: null }, opts);
-  const mobile = matchMedia('(max-width: 720px)').matches;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 1.75));
-  renderer.setClearColor(0x000000, 0);
-  const canvas = renderer.domElement;
-  canvas.className = 'relief-canvas';
-  canvas.setAttribute('aria-hidden', 'true');
-  host.appendChild(canvas);
-  const labelLayer = document.createElement('div');
-  labelLayer.className = 'relief-labels';
-  host.appendChild(labelLayer);
-
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 400);
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x999999, 1.2); scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-30, 40, -20); scene.add(sun);
-
+function makeProceduralScene(scene, mobile) {
+  const { height } = procedural;
   // Рельеф
   const tUni = {
     uLand: { value: col('#fff') }, uShadow: { value: col('#888') }, uContour: { value: col('#888') }, uGrid: { value: col('#888') },
@@ -136,10 +118,44 @@ export function createRelief(host, opts = {}) {
     }
     buildings.count = k; }
   scene.add(buildings);
+  return (T, dark) => {
+    tUni.uLand.value.set(T.land); tUni.uShadow.value.set(T.shadow); tUni.uContour.value.set(T.contour); tUni.uGrid.value.set(T.grid);
+    tUni.uContourA.value = T.contourA; tUni.uGridA.value = T.gridA; tUni.uDark.value = dark ? 1 : 0;
+    sUni.uSea.value.set(T.sea); sUni.uDeep.value.set(T.seaDeep); sUni.uLine.value.set(T.seaLine); sUni.uSheen.value.set(T.sheen);
+    lake.material.color.set(T.lake); bMat.color.set(T.building);
+  };
+}
+
+export function createRelief(host, opts = {}) {
+  const o = Object.assign({ projects: [], interactive: true, labels: true, maxLabels: 8, onPick: null, onHover: null }, opts);
+  const mobile = matchMedia('(max-width: 720px)').matches;
+  const { height } = o.map ?? procedural;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 1.75));
+  renderer.setClearColor(0x000000, 0);
+  const canvas = renderer.domElement;
+  canvas.className = 'relief-canvas';
+  canvas.setAttribute('aria-hidden', 'true');
+  host.appendChild(canvas);
+  const labelLayer = document.createElement('div');
+  labelLayer.className = 'relief-labels';
+  host.appendChild(labelLayer);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 400);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x999999, 1.2); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-30, 40, -20); scene.add(sun);
+
+  const real = o.map ? makeRealScene(o.map, mobile) : null;
+  if (real) scene.add(real.scene);
+  host.dataset.reliefSource = real ? 'osm' : 'procedural';
+  const setLandscapeTheme = real?.setTheme ?? makeProceduralScene(scene, mobile);
 
   // Идеи жителей: 126 точек, 18 прошли проверку
   const ideaPos = [], ideaHot = [];
-  { let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  if (real) {
+    real.ideas.forEach(({ x, z }, i) => { ideaPos.push(x, height(x, z) + 0.35, z); ideaHot.push(i % 7 === 0 ? 1 : 0); });
+  } else { let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     while (ideaPos.length < 126 * 3) { const x = -24 + rnd() * 48, z = -32 + rnd() * 54; if (cityMask(x, z) < 0.5) continue; ideaPos.push(x, height(x, z) + 0.35, z); ideaHot.push(ideaHot.length < 18 ? 1 : 0); } }
   const ideaGeo = new THREE.BufferGeometry();
   ideaGeo.setAttribute('position', new THREE.Float32BufferAttribute(ideaPos, 3));
@@ -164,8 +180,8 @@ export function createRelief(host, opts = {}) {
     fragmentShader: `uniform vec3 uC; uniform float uI,uA; varying vec2 vUv; varying float vF; void main(){ float g=pow(1.-vUv.y,1.3)*0.8+0.2; gl_FragColor=vec4(uC,uI*uA*g*(0.35+0.65*vF)); }`,
   });
   const beacons = o.projects.map((pr, i) => {
-    const pl = PLACES[pr.id] || { x: 0, z: 0 };
-    const g = new THREE.Group(); g.position.set(pl.x, Math.max(height(pl.x, pl.z), 0.04), pl.z);
+    const pl = (o.map?.places ?? PLACES)[pr.id];
+    const g = new THREE.Group(); g.position.set(pl.x, Math.max(height(pl.x, pl.z), pr.id === 'b8' ? 0.04 : -Infinity) + 0.08, pl.z);
     const pillar = new THREE.Mesh(pillarGeo, glowMat('#fff', 0.55));
     const core = new THREE.Mesh(coreGeo, glowMat('#fff', 1));
     const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }));
@@ -180,6 +196,8 @@ export function createRelief(host, opts = {}) {
       label = document.createElement('button');
       label.type = 'button'; label.className = 'tag'; label.dataset.id = pr.id; label.tabIndex = o.interactive ? 0 : -1;
       label.innerHTML = `<span class="tag-t"></span><span class="tag-v"></span>`;
+      label.querySelector('.tag-t').textContent = pr.short || pr.title;
+      label.setAttribute('aria-label', pr.title);
       label.addEventListener('click', () => o.onPick && o.onPick(pr.id));
       label.addEventListener('mouseenter', () => setHover(pr.id)); label.addEventListener('mouseleave', () => setHover(null));
       label.addEventListener('focus', () => setHover(pr.id)); label.addEventListener('blur', () => setHover(null));
@@ -189,32 +207,36 @@ export function createRelief(host, opts = {}) {
   });
 
   // Велодорожка вдоль берега: светящаяся линия
-  const promPts = PROMENADE.map((p) => new THREE.Vector3(p.x, Math.max(height(p.x, p.z), 0) + 0.12, p.z));
-  const prom = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(promPts), 80, 0.08, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
-  prom.renderOrder = 4; scene.add(prom);
+  const promMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  for (const line of real?.promenade ?? [PROMENADE]) {
+    const vertices = line.map(p => new THREE.Vector3(p.x, Math.max(height(p.x, p.z), 0) + 0.14, p.z));
+    const path = new THREE.CurvePath();
+    for (let i = 1; i < vertices.length; i++) path.add(new THREE.LineCurve3(vertices[i - 1], vertices[i]));
+    const prom = new THREE.Mesh(new THREE.TubeGeometry(path, Math.max(12, 4 * vertices.length), 0.08, 6), promMaterial);
+    prom.renderOrder = 4; scene.add(prom);
+  }
 
   // Картографические подписи
-  const mapLabels = o.labels ? MAP_LABELS.map((m) => {
+  const mapLabels = o.labels ? (real?.labels ?? MAP_LABELS).filter(m => !mobile || m.kind !== 'road').map((m) => {
     const el = document.createElement('span'); el.className = 'maplabel ' + m.cls; el.textContent = m.text; labelLayer.appendChild(el);
     return { el, v: new THREE.Vector3(m.x, m.y ?? 0.5, m.z) };
   }) : [];
 
   // ---------- состояние ----------
-  let theme = 'light', mode = 'votes', selected = new Set(), hoverId = null, ideasA = 0, ideasT = 0;
+  let mode = 'votes', selected = new Set(), hoverId = null, ideasA = 0, ideasT = 0;
   const maxVotes = Math.max(...o.projects.map((p) => p.votes)), maxCost = Math.max(...o.projects.map((p) => p.cost));
   const view = { pos: new THREE.Vector3(60, 40, -60), tgt: new THREE.Vector3(0, 0, 0) };
   const curPos = view.pos.clone(), curTgt = view.tgt.clone();
-  let yaw = 0, pitch = 0, yawT = 0, pitchT = 0, t0 = performance.now(), last = t0, running = false, visible = true, raf = 0;
+  const shift = new THREE.Vector2(), curShift = new THREE.Vector2();
+  const t0 = performance.now();
+  let yaw = 0, pitch = 0, yawT = 0, pitchT = 0, last = t0, visible = false, raf = 0;
 
   function setTheme(name) {
-    theme = name; const T = THEMES[name];
-    tUni.uLand.value.set(T.land); tUni.uShadow.value.set(T.shadow); tUni.uContour.value.set(T.contour); tUni.uGrid.value.set(T.grid);
-    tUni.uContourA.value = T.contourA; tUni.uGridA.value = T.gridA; tUni.uDark.value = name === 'dark' ? 1 : 0;
-    sUni.uSea.value.set(T.sea); sUni.uDeep.value.set(T.seaDeep); sUni.uLine.value.set(T.seaLine); sUni.uSheen.value.set(T.sheen);
-    lake.material.color.set(T.lake); bMat.color.set(T.building);
+    const T = THEMES[name];
+    setLandscapeTheme(T, name === 'dark');
     hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); sun.intensity = name === 'dark' ? 0.5 : 1.5; hemi.intensity = name === 'dark' ? 0.9 : 1.25;
     iUni.uCol.value.set(T.dot); iUni.uHot.value.set(T.dotHot);
-    prom.material.color.set(T.glow);
+    promMaterial.color.set(T.glow);
     const blend = T.additive ? THREE.AdditiveBlending : THREE.NormalBlending;
     for (const b of beacons) {
       for (const m of [b.pillar.material, b.core.material]) { m.uniforms.uC.value.set(T.glow); m.blending = blend; m.needsUpdate = true; }
@@ -241,7 +263,11 @@ export function createRelief(host, opts = {}) {
   function setMode(m) { if (m === mode) return; mode = m; ideasT = m === 'ideas' ? 1 : 0; targets(); kick(); }
   function setSelected(set) { selected = new Set(set); targets(); kick(); }
   function setHover(id) { if (id === hoverId) return; hoverId = id; targets(); o.onHover && o.onHover(id); kick(); }
-  function setView(pos, tgt, immediate) { view.pos.copy(pos); view.tgt.copy(tgt); if (immediate || reduced()) { curPos.copy(pos); curTgt.copy(tgt); } kick(); }
+  function setView(pos, tgt, immediate, offset = { x: 0, y: 0 }) {
+    view.pos.copy(pos); view.tgt.copy(tgt); shift.copy(offset);
+    if (immediate || reduced()) { curPos.copy(pos); curTgt.copy(tgt); curShift.copy(shift); }
+    kick();
+  }
   function intro() {
     if (reduced()) { beacons.forEach((b) => { b.cur = b.tgt; b.ci = b.ti; }); return; }
     beacons.forEach((b, i) => { b.cur = 0; b.delay = 0.5 + i * 0.14; });
@@ -271,6 +297,7 @@ export function createRelief(host, opts = {}) {
       down = null;
     });
     canvas.addEventListener('pointerleave', () => { if (!down) setHover(null); });
+    canvas.addEventListener('pointercancel', () => { down = null; });
   }
 
   // ---------- цикл ----------
@@ -281,30 +308,35 @@ export function createRelief(host, opts = {}) {
     camera.fov = w / h < 0.8 ? 48 : 34; camera.updateProjectionMatrix(); iUni.uScale.value = renderer.getPixelRatio() * (h / 900); kick();
   }
   new ResizeObserver(resize).observe(host);
-  new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible) kick(); }, { rootMargin: '100px' }).observe(host);
-  addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+  function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+  new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible) kick(); else stop(); }).observe(host);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else kick(); });
 
-  function kick() { if (!running && visible) { running = true; last = performance.now(); raf = requestAnimationFrame(frame); } }
+  function kick() { if (!raf && visible && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } }
   const fmtV = (n) => n.toLocaleString('ru-RU');
   const fmtM = (n) => (n / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' млн ₽';
 
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = (now - t0) / 1000;
+    raf = 0;
+    const dt = Math.min(0.25, (now - last) / 1000); last = now; const t = (now - t0) / 1000;
     const rm = reduced(), k = rm ? 1 : 1 - Math.exp(-dt * 3.2), kc = rm ? 1 : 1 - Math.exp(-dt * 2.2);
     let busy = false;
-    const drift = o.drift && !rm && !down ? Math.sin(t * 0.08) * 0.05 : 0;
-    yaw += (yawT + drift - yaw) * k; pitch += (pitchT - pitch) * k;
-    curPos.lerp(view.pos, kc); curTgt.lerp(view.tgt, kc);
-    if (curPos.distanceTo(view.pos) > 0.02 || Math.abs(yawT - yaw) > 0.001 || o.drift && !rm) busy = true;
+    yaw += (yawT - yaw) * k; pitch += (pitchT - pitch) * k;
+    curPos.lerp(view.pos, kc); curTgt.lerp(view.tgt, kc); curShift.lerp(shift, kc);
+    if (curPos.distanceTo(view.pos) > 0.02 || curTgt.distanceTo(view.tgt) > 0.02 || curShift.distanceTo(shift) > 0.0002 ||
+        Math.abs(yawT - yaw) > 0.001 || Math.abs(pitchT - pitch) > 0.001) busy = true;
     v3.copy(curPos).sub(curTgt); const r = v3.length();
     const az = Math.atan2(v3.x, v3.z) + yaw, el = Math.min(1.45, Math.asin(v3.y / r) + pitch);
     camera.position.set(curTgt.x + r * Math.cos(el) * Math.sin(az), curTgt.y + r * Math.sin(el), curTgt.z + r * Math.cos(el) * Math.cos(az));
     camera.lookAt(curTgt);
+    if (host.clientWidth && host.clientHeight) {
+      const w = host.clientWidth, h = host.clientHeight;
+      camera.setViewOffset(w, h, -w * curShift.x, -h * curShift.y, w, h);
+    }
 
     ideasA += (ideasT - ideasA) * k; iUni.uA.value = ideasA; ideas.visible = ideasA > 0.01; if (Math.abs(ideasT - ideasA) > 0.005) busy = true;
     const promOn = (mode === 'budget' || mode === 'cost') && selected.has('b8') ? 0.9 : 0;
-    prom.material.opacity += (promOn - prom.material.opacity) * k; if (Math.abs(promOn - prom.material.opacity) > 0.01) busy = true;
-    if (!rm) { sUni.uTime.value = t; busy = true; }
+    promMaterial.opacity += (promOn - promMaterial.opacity) * k; if (Math.abs(promOn - promMaterial.opacity) > 0.01) busy = true;
 
     for (const b of beacons) {
       if (b.delay > 0) { b.delay -= dt; busy = true; continue; }
@@ -320,39 +352,53 @@ export function createRelief(host, opts = {}) {
     }
     renderer.render(scene, camera);
     if (o.labels) placeLabels();
-    if (busy && visible && !document.hidden) raf = requestAnimationFrame(frame); else running = false;
+    if (busy && visible && !document.hidden) raf = requestAnimationFrame(frame);
   }
 
   function placeLabels() {
     const w = host.clientWidth, h = host.clientHeight; const boxes = [];
-    const av = o.avoid ? o.avoid() : []; const inAv = (q) => av.some((a) => !(q.r < a.l || q.l > a.r || q.b < a.t || q.t > a.b));
-    const order = [...beacons].sort((a, b) => (b.pr.id === hoverId) - (a.pr.id === hoverId) || selected.has(b.pr.id) - selected.has(a.pr.id) || b.pr.votes - a.pr.votes);
+    const av = o.avoid ? o.avoid() : [];
+    const isFree = q => q.l >= 5 && q.r <= w - 5 && q.t >= (o.story ? 60 : 5) && q.b <= h - 10 &&
+      ![...av, ...boxes].some(a => !(q.r < a.l || q.l > a.r || q.b < a.t || q.t > a.b));
+    const focused = document.activeElement;
+    for (const m of mapLabels) {
+      v3.copy(m.v).project(camera);
+      const x = (v3.x * 0.5 + 0.5) * w, y = (-v3.y * 0.5 + 0.5) * h;
+      const half = m.el.offsetWidth / 2 + 5, box = { l: x - half, r: x + half, t: y - 11, b: y + 11 };
+      const show = v3.z < 1 && mode !== 'agree' && isFree(box);
+      if (show) boxes.push(box);
+      m.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+      m.el.classList.toggle('is-on', show);
+    }
+    const order = [...beacons].sort((a, b) => (b.label === focused) - (a.label === focused) ||
+      (b.pr.id === hoverId) - (a.pr.id === hoverId) || selected.has(b.pr.id) - selected.has(a.pr.id) || b.pr.votes - a.pr.votes);
     let shown = 0;
     for (const b of order) {
       const el = b.label; const top = mode === 'agree' && b.pr.agree ? Math.max(...b.sCur) : b.cur;
       v3.set(b.g.position.x, b.g.position.y + top + 0.5, b.g.position.z).project(camera);
       const x = (v3.x * 0.5 + 0.5) * w, y = (-v3.y * 0.5 + 0.5) * h;
-      const hidden = v3.z > 1 || b.delay > 0 || (mode === 'ideas') || (mode === 'agree' && !b.pr.agree);
+      const hasFocus = el === focused;
+      const hidden = !hasFocus && (v3.z > 1 || b.delay > 0 || mode === 'ideas' || (mode === 'agree' && !b.pr.agree));
       const sel = selected.has(b.pr.id), hov = b.pr.id === hoverId;
       el.classList.toggle('is-sel', sel); el.classList.toggle('is-hov', hov);
-      el.querySelector('.tag-t').textContent = b.pr.short || b.pr.title;
-      el.querySelector('.tag-v').innerHTML = mode === 'agree' && b.pr.agree
-        ? b.pr.agree.map((v, j) => `<i class="g${j + 1}">${Math.round(v * 100)}%</i>`).join('')
-        : (mode === 'votes' ? fmtV(b.pr.votes) + ' голосов' : fmtM(b.pr.cost));
+      if (b.labelMode !== mode) {
+        b.labelMode = mode;
+        el.querySelector('.tag-v').innerHTML = mode === 'agree' && b.pr.agree
+          ? b.pr.agree.map((v, j) => `<i class="g${j + 1}">${Math.round(v * 100)}%</i>`).join('')
+          : (mode === 'votes' ? fmtV(b.pr.votes) + ' голосов' : fmtM(b.pr.cost));
+      }
       const bw = el.offsetWidth || 140, bh = el.offsetHeight || 40;
-      const box = { l: x - bw / 2, r: x + bw / 2, t: y - bh - 6, b: y };
-      const clash = boxes.some((q) => !(box.r < q.l || box.l > q.r || box.b < q.t || box.t > q.b));
-      const off = box.l < 4 || box.r > w - 4 || box.t < 60 || box.b > h - 10;
-      const show = !hidden && !off && !inAv(box) && (hov || sel || (!clash && shown < o.maxLabels));
+      const labelBox = (left, top) => ({ l: left, r: left + bw, t: top, b: top + bh + 6 });
+      let box = labelBox(x - bw / 2, y - bh - 6);
+      if (hasFocus && !isFree(box)) {
+        const xFocus = Math.max(6, Math.min(w - bw - 6, box.l));
+        const options = [y + 10, h * 0.55, h * 0.7, h * 0.42, 70, h - bh - 20];
+        box = options.map(top => labelBox(xFocus, top)).find(isFree) ?? box;
+      }
+      const show = !hidden && isFree(box) && (hasFocus || hov || sel || shown < o.maxLabels);
       if (show) { boxes.push(box); shown++; }
       el.classList.toggle('is-on', show);
-      el.style.transform = `translate(${x - bw / 2}px, ${y - bh - 6}px)`;
-    }
-    for (const m of mapLabels) {
-      v3.copy(m.v).project(camera);
-      const x = (v3.x * 0.5 + 0.5) * w, y = (-v3.y * 0.5 + 0.5) * h;
-      m.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
-      m.el.classList.toggle('is-on', v3.z < 1 && x > 40 && x < w - 40 && y > 70 && y < h - 30 && mode !== 'agree' && !inAv({ l: x - 70, r: x + 70, t: y - 12, b: y + 12 }));
+      el.style.transform = `translate(${box.l}px, ${box.t}px)`;
     }
   }
 

@@ -92,3 +92,10 @@ docs/                 — аудит (AUDIT.md), текст заявки и ид
 ```
 
 Демо: город, кандидаты, партии и события вымышлены. Лицензия [MIT](LICENSE).
+
+## Карта Махачкалы в прототипе «Рельеф»
+
+Запустите `node tests/serve.js` из корня и откройте [прототип](http://127.0.0.1:4173/prototypes/relief/index.html). Карта загружается из `prototypes/relief/data/`. Для повторной выгрузки и генерации SVG запустите `node tools/map/build-map.mjs` (Node 20, интернет для Overpass и AWS, зависимости не нужны). Отдельно SVG можно обновить командой `node prototypes/relief/make-fallback.mjs`.
+
+- Карта: [© участники OpenStreetMap (ODbL)](https://www.openstreetmap.org/copyright). Выгрузка из Overpass охватывает 42,941–43,022° с. ш. и 47,441–47,563° в. д. Векторные данные и координаты маяков в `data/` распространяются на условиях ODbL 1.0.
+- Высоты: [Mapzen/AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), Terrarium z13 на основе SRTM и GMTED2010, предоставленных USGS. Сборка перепроецирует высоты в локальную сетку с шагом около 31 м и квантует их до 0,05 м. Даты выгрузки, версии тайлов и охват записаны в `data/meta.json`. [Условия использования и атрибуция высот](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).

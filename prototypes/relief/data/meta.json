@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "bbox": [
+    42.941,
+    47.441,
+    43.022,
+    47.563
+  ],
+  "center": [
+    42.9815,
+    47.502
+  ],
+  "width": 9924.384666563787,
+  "depth": 9006.801498915716,
+  "cols": 321,
+  "rows": 291,
+  "offset": -128,
+  "precision": 0.05,
+  "seaLevel": -27,
+  "minElevation": -34,
+  "maxElevation": 708,
+  "contourStep": 20,
+  "source": {
+    "osm": {
+      "endpoint": "https://overpass.openstreetmap.fr/api/interpreter",
+      "timestamp": "2026-12-03T16:15:06Z",
+      "licence": "ODbL 1.0",
+      "coastlineGapsMetres": []
+    },
+    "elevation": {
+      "name": "Mapzen/AWS Terrain Tiles (Terrarium)",
+      "tiles": [
+        {
+          "tile": "13/5175/3009",
+          "modified": "Fri, 17 Nov 2017 14:00:09 GMT",
+          "sources": "srtm/N43E047.tif"
+        },
+        {
+          "tile": "13/5175/3010",
+          "modified": "Fri, 17 Nov 2017 14:00:10 GMT",
+          "sources": "srtm/N42E047.tif, srtm/N43E047.tif"
+        },
+        {
+          "tile": "13/5175/3011",
+          "modified": "Fri, 17 Nov 2017 14:00:10 GMT",
+          "sources": "srtm/N42E047.tif"
+        },
+        {
+          "tile": "13/5176/3009",
+          "modified": "Fri, 17 Nov 2017 14:00:25 GMT",
+          "sources": "srtm/N43E047.tif, gmted/30N030E_20101117_gmted_mea075.tif"
+        },
+        {
+          "tile": "13/5176/3010",
+          "modified": "Fri, 17 Nov 2017 14:00:28 GMT",
+          "sources": "srtm/N42E047.tif, srtm/N43E047.tif, gmted/30N030E_20101117_gmted_mea075.tif"
+        },
+        {
+          "tile": "13/5176/3011",
+          "modified": "Fri, 17 Nov 2017 14:00:29 GMT",
+          "sources": "srtm/N42E047.tif"
+        },
+        {
+          "tile": "13/5177/3009",
+          "modified": "Fri, 17 Nov 2017 14:00:25 GMT",
+          "sources": "gmted/30N030E_20101117_gmted_mea075.tif"
+        },
+        {
+          "tile": "13/5177/3010",
+          "modified": "Fri, 17 Nov 2017 14:00:29 GMT",
+          "sources": "srtm/N42E047.tif, gmted/30N030E_20101117_gmted_mea075.tif"
+        },
+        {
+          "tile": "13/5177/3011",
+          "modified": "Fri, 17 Nov 2017 14:00:29 GMT",
+          "sources": "srtm/N42E047.tif, gmted/30N030E_20101117_gmted_mea075.tif"
+        },
+        {
+          "tile": "13/5178/3009",
+          "modified": "Fri, 17 Nov 2017 14:00:26 GMT",
+          "sources": "gmted/30N030E_20101117_gmted_mea075.tif"
+        },
+        {
+          "tile": "13/5178/3010",
+          "modified": "Fri, 17 Nov 2017 14:00:27 GMT",
+          "sources": "srtm/N42E047.tif, gmted/30N030E_20101117_gmted_mea075.tif"
+        },
+        {
+          "tile": "13/5178/3011",
+          "modified": "Fri, 17 Nov 2017 14:00:28 GMT",
+          "sources": "srtm/N42E047.tif, gmted/30N030E_20101117_gmted_mea075.tif"
+        }
+      ]
+    },
+    "downloaded": "2026-12-03T16:17:00.288Z"
+  },
+  "counts": {
+    "buildings": 28258,
+    "mobile": 9657,
+    "roads": [
+      860,
+      1620,
+      2804
+    ],
+    "water": 11
+  }
+}

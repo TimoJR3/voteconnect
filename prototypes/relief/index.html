@@ -9,11 +9,7 @@
 <link rel="preload" href="../../assets/fonts/onest-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script src="../../assets/js/data.js"></script>
-<script>
-  // в итоговом продукте — отдельный файл theme-init.js
-  (function () { var s = localStorage.getItem('relief-theme'); var d = s ? s === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; document.documentElement.dataset.theme = d ? 'dark' : 'light'; })();
-</script>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+<script src="theme-init.js"></script>
 </head>
 <body>
 <a class="skip" href="#budget-app">Перейти к голосованию</a>
@@ -131,6 +127,7 @@
       <a href="#app-home">Открыть приложение</a>
     </nav>
     <p>Демо: район, проекты, люди и результаты вымышлены.</p>
+    <p class="map-attribution">Карта: <a href="https://www.openstreetmap.org/copyright">© участники OpenStreetMap (ODbL)</a><br>Высоты: <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen/AWS Terrain Tiles</a>, данные SRTM и GMTED2010 предоставлены USGS</p>
   </footer>
 
   <!-- ============ МАКЕТ ПРИЛОЖЕНИЯ: главная ============ -->

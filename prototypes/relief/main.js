@@ -1,5 +1,5 @@
-import { createRelief, webglOK } from './relief.js';
-import { PLACES } from './terrain.js';
+import { loadTerrain } from './terrain.js';
+import { PLACES } from './procedural.js';
 
 const DATA = window.VC_DATA;
 const B = DATA.budget, TOTAL = B.total;
@@ -46,11 +46,21 @@ $('#theme-btn').addEventListener('click', () => {
 });
 
 // ---------- заглушка без WebGL ----------
-const GL = webglOK();
-let fallbackSVG = '';
-async function getFallback() { if (!fallbackSVG) fallbackSVG = await (await fetch('fallback.svg')).text(); return fallbackSVG; }
+function webglOK() {
+  if (new URLSearchParams(location.search).has('nogl')) return false;
+  try { return Boolean(document.createElement('canvas').getContext('webgl2')); }
+  catch { return false; }
+}
+const GL = !reduced() && webglOK();
+const [createRelief, map] = GL ? await Promise.all([
+  import('./relief.js').then(module => module.createRelief),
+  loadTerrain(mobileQ.matches).catch(() => null),
+]) : [null, null];
+let fallbackSVG;
+function getFallback() { return fallbackSVG ??= fetch('fallback.svg').then(r => r.text()); }
 async function mountFallback(host, onPin) {
   const wrap = document.createElement('div'); wrap.className = 'fallback'; wrap.innerHTML = await getFallback(); host.appendChild(wrap);
+  host.dataset.reliefSource = 'svg';
   $$('.fb-pin', wrap).forEach((g) => {
     const p = byId[g.dataset.id]; if (!p) return;
     g.setAttribute('tabindex', onPin ? '0' : '-1'); g.setAttribute('role', onPin ? 'button' : 'img'); g.setAttribute('aria-label', `${p.title}, ${mln(p.cost)} млн ₽`);
@@ -64,7 +74,7 @@ if (!GL) document.documentElement.classList.add('no-gl');
 
 // ---------- сцена лендинга ----------
 const V = (x, y, z) => ({ x, y, z });
-const KEYS = {
+const PROCEDURAL_KEYS = {
   desk: [
     { pos: V(40, 30, -44), tgt: V(-1, 0, 4) },      // общий план с моря
     { pos: V(22, 24, -36), tgt: V(2, 0, -9) },      // идеи по городу
@@ -78,10 +88,22 @@ const KEYS = {
     { pos: V(22, 58, -26), tgt: V(8, 0, -4) },
   ],
 };
-// На мобильном камера смотрит выше центра, чтобы рельеф был в нижней половине экрана
+const KEYS = map ? {
+  desk: [
+    { pos: V(165, 143, 59), tgt: V(12, 2, 24), shift: { x: 0.202, y: 0.10 } },
+    { pos: V(45, 54, -48), tgt: V(6, 1, 0) },
+    { pos: V(61, 37, 25), tgt: V(3, 3, 6) },
+    { pos: V(45, 58, -35), tgt: V(14, 2, 1) },
+  ],
+  mob: [
+    { pos: V(202, 122, -17), tgt: V(12, 2, 16), shift: { x: -0.035, y: 0.193 } },
+    { pos: V(39, 68, -50), tgt: V(3, 1, 2) },
+    { pos: V(55, 60, 35), tgt: V(9, 2, 8) },
+    { pos: V(51, 76, -45), tgt: V(14, 2, 1) },
+  ],
+} : PROCEDURAL_KEYS;
 const stage = $('#stage');
 let story = null;
-const INTRO_FROM = V(70, 70, -80);
 // Подписи на карте не заходят под текст: прямоугольники активного шага
 function avoidRects() {
   const hr = stage.getBoundingClientRect(); const st = +(stage.dataset.step || 0);
@@ -89,21 +111,26 @@ function avoidRects() {
   return els.filter(Boolean).map((el) => { const r = el.getBoundingClientRect(); return { l: r.left - hr.left - 8, r: r.right - hr.left + 8, t: r.top - hr.top - 8, b: r.bottom - hr.top + 8 }; });
 }
 
+function pickStoryPin(id) {
+  if (Number(stage.dataset.step) === 2) toggle(id);
+  else {
+    const p = byId[id];
+    $('#addr-out').textContent = `${p.title}. ${mln(p.cost)} млн ₽, ${nf(p.votes)} голосов.`;
+  }
+}
+
 if (GL) {
   story = createRelief(stage, {
-    projects, drift: true, maxLabels: mobileQ.matches ? 3 : 6, avoid: avoidRects,
-    onPick: (id) => {
-      if (story.mode === 'cost') toggle(id);
-      else { const p = byId[id]; $('#addr-out').textContent = `${p.title}. ${mln(p.cost)} млн ₽, ${nf(p.votes)} голосов.`; }
-    },
+    projects, map, story: true, maxLabels: mobileQ.matches ? 3 : 6, avoid: avoidRects,
+    onPick: pickStoryPin,
   });
   reliefs.push(story);
   const k0 = KEYS[mobileQ.matches ? 'mob' : 'desk'][0];
-  story.setView(INTRO_FROM, k0.tgt, true);
+  story.setView(k0.pos, k0.tgt, true, k0.shift);
   story.intro();
   listeners.push(() => story.setSelected(selected));
 } else {
-  mountFallback(stage, null);
+  mountFallback(stage, pickStoryPin);
 }
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -122,12 +149,13 @@ function onScroll() {
   const K = KEYS[mobileQ.matches ? 'mob' : 'desk'], a = K[i], b = K[i + 1];
   const pos = V(lerp(a.pos.x, b.pos.x, f), lerp(a.pos.y, b.pos.y, f), lerp(a.pos.z, b.pos.z, f));
   const tgt = V(lerp(a.tgt.x, b.tgt.x, f), lerp(a.tgt.y, b.tgt.y, f), lerp(a.tgt.z, b.tgt.z, f));
-  story.setView(pos, tgt);
+  const shift = { x: lerp(a.shift?.x ?? 0, b.shift?.x ?? 0, f), y: lerp(a.shift?.y ?? 0, b.shift?.y ?? 0, f) };
+  story.setView(pos, tgt, false, shift);
   story.setMode(['votes', 'ideas', 'cost', 'agree'][step]);
 }
 addEventListener('scroll', onScroll, { passive: true });
 addEventListener('resize', onScroll);
-setTimeout(onScroll, GL && !reduced() ? 900 : 0);
+onScroll();
 
 // поиск адреса
 const STREETS = [['проспект Акушинского', 'b1'], ['Тарки', 'b2'], ['озеро Ак-Гёль', 'b3'], ['проспект Расула Гамзатова', 'b4'], ['центр города', 'b6'], ['проспект Петра Первого', 'b7'], ['Редукторный посёлок', 'b5'], ['набережная Каспия', 'b8']];
@@ -137,7 +165,7 @@ $('#addr').addEventListener('submit', (e) => {
   const q = $('#addr-in').value.trim().toLowerCase(); const out = $('#addr-out');
   const hit = q && STREETS.find(([s]) => s.toLowerCase().includes(q) || q.includes(s.toLowerCase().replace('проспект ', '')));
   if (!hit) { out.textContent = 'Такого места в демо-районе нет. Попробуйте «Тарки» или «проспект Акушинского».'; return; }
-  const p = byId[hit[1]], pl = PLACES[p.id];
+  const p = byId[hit[1]], pl = (map?.places ?? PLACES)[p.id];
   out.textContent = `Рядом с вами: ${p.title.toLowerCase().startsWith('бесплатные') ? p.title : p.title}. ${mln(p.cost)} млн ₽, ${nf(p.votes)} голосов.`;
   if (story) { addrLock = scrollY; story.setMode('votes'); story.setView(V(pl.x + 16, 16, pl.z - 18), V(pl.x, 1, pl.z)); story.setHover(p.id); }
 });
@@ -209,10 +237,15 @@ $('#feed').innerHTML = posts.map((p) => {
 const mon = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 $('#events').innerHTML = DATA.events.slice(0, 3).map((e) => { const d = new Date(e.date); return `<li><span class="date"><b>${d.getDate()}</b>${mon[d.getMonth()].slice(0, 3)}</span><div><b>${e.title}</b><span class="muted">${e.time}, ${e.place}</span></div></li>`; }).join('');
 
-getFallback().then((svg) => {
-  const h = $('#home-map'); h.innerHTML = svg;
-  const s = $('svg', h); s.setAttribute('viewBox', '-30 -36 62 62'); s.setAttribute('preserveAspectRatio', 'xMidYMid slice'); s.removeAttribute('role');
-});
+const homeMap = $('#home-map');
+new IntersectionObserver(async ([entry], observer) => {
+  if (!entry.isIntersecting) return;
+  observer.disconnect();
+  homeMap.innerHTML = await getFallback();
+  const svg = $('svg', homeMap);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  svg.removeAttribute('role');
+}).observe(homeMap);
 
 // ---------- голосование ----------
 const plist = $('#plist');
@@ -243,9 +276,12 @@ function renderVote() {
 listeners.push(renderVote);
 
 const voteHost = $('#vote-map');
-function voteView() { return mobileQ.matches ? { pos: V(34, 56, -30), tgt: V(5, 0, -2) } : { pos: V(42, 40, -34), tgt: V(4, 1, -1) }; }
+function voteView() {
+  if (map) return mobileQ.matches ? { pos: V(65, 87, -56), tgt: V(6, 2, 7) } : { pos: V(70, 73, -60), tgt: V(7, 2, 6) };
+  return mobileQ.matches ? { pos: V(34, 56, -30), tgt: V(5, 0, -2) } : { pos: V(42, 40, -34), tgt: V(4, 1, -1) };
+}
 if (GL) {
-  vote = createRelief(voteHost, { projects, onPick: toggle, maxLabels: mobileQ.matches ? 3 : 8 });
+  vote = createRelief(voteHost, { projects, map, onPick: toggle, maxLabels: mobileQ.matches ? 3 : 8 });
   vote.setMode('budget'); const v = voteView(); vote.setView(v.pos, v.tgt, true);
   reliefs.push(vote); listeners.push(() => vote.setSelected(selected));
   mobileQ.addEventListener('change', () => { const v = voteView(); vote.setView(v.pos, v.tgt, true); });
