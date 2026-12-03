@@ -1,9 +1,10 @@
 /* VoteConnect service worker: сначала сеть (всегда свежая версия), при отсутствии сети — кэш. */
-const CACHE = "voteconnect-v14";
+const CACHE = "voteconnect-v15";
 const CORE = [
   "./", "index.html", "app.html", "assets/css/style.css", "assets/css/maquette.css",
   "assets/css/site.css", "assets/css/fonts.css", "assets/relief/style.css", "assets/relief/theme-init.js",
   "assets/relief/landing.js", "assets/relief/svg-map.js", "assets/relief/fallback.svg", "assets/relief/project-preview.js",
+  "assets/relief/previews/common.js", "assets/relief/previews/transport.js", "assets/relief/previews/places.js", "assets/relief/previews/schools.js",
   "assets/fonts/onest-cyrillic.woff2", "assets/fonts/onest-latin.woff2",
   "assets/fonts/ptserif-cyrillic-n400.woff2", "assets/fonts/ptserif-latin-n400.woff2",
   "assets/fonts/ptserif-cyrillic-i400.woff2", "assets/fonts/ptserif-latin-i400.woff2",

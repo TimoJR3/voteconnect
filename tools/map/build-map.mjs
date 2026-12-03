@@ -1,8 +1,9 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { area, buildingHeight, clipLine, contains, joinWays, nearestOnSegment, quantize, seaPolygons } from './geometry.mjs';
 import { fetchElevation } from './elevation.mjs';
 import { makeFallback } from '../../assets/relief/make-fallback.mjs';
+import { buildingRecords, pairs } from '../../assets/relief/map-data.js';
 
 const BBOX = [42.941, 47.441, 43.022, 47.563]; // south, west, north, east
 const COAST_BBOX = [42.934, 47.431, 43.031, 47.580];
@@ -26,25 +27,32 @@ const centreOf = (points) => points.reduce(([x, z], p) => [x + p[0] / points.len
 const flat = (ring) => ring.flat();
 const ringQuantize = (ring, tolerance) => quantize(closed(ring) ? ring : ring.concat([ring[0]]), tolerance, true);
 
-function overpassQuery() {
+const previewFilters = ['nwr[amenity=school]', 'node[highway=bus_stop]', 'node[highway=crossing]'];
+const avenueFilter = 'way[highway][name~"Акушинского|Расула Гамзатова|Р[.] Гамзатова",i]';
+
+function overpassQuery(previewOnly) {
   const filters = [
     'way[building]', 'relation[building][type=multipolygon]', 'way[highway]',
     'wr[natural=water]', 'wr[water]', 'nwr[name][place]', 'nwr[name][natural~"peak|ridge|hill"]',
-    'nwr[amenity~"school|college"]', 'node[highway=bus_stop]', 'nwr[leisure~"park|dog_park"]',
+    ...previewFilters, 'nwr[leisure~"park|dog_park"]',
   ];
-  return `[out:json][timeout:120];(${filters.map(f => `${f}(${BBOX});`).join('')}way[natural=coastline](${COAST_BBOX}););out geom;`;
+  const query = (previewOnly ? [...previewFilters, avenueFilter] : filters).map(f => `${f}(${BBOX});`).join('');
+  const coastline = previewOnly ? '' : `way[natural=coastline](${COAST_BBOX});`;
+  return `[out:json][timeout:120];(${query}${coastline});out geom;`;
 }
 
-async function fetchOSM() {
+async function fetchOSM(previewOnly = false) {
   const errors = [];
   for (const endpoint of process.env.RELIEF_OVERPASS_URL ? [process.env.RELIEF_OVERPASS_URL] : ENDPOINTS) {
     try {
       const url = new URL(endpoint);
-      url.searchParams.set('data', overpassQuery());
+      url.searchParams.set('data', overpassQuery(previewOnly));
       const response = await fetch(url, { signal: AbortSignal.timeout(145_000), headers: { 'User-Agent': 'VoteConnect map build/1.0' } });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
-      if (data.remark || !data.osm3s?.timestamp_osm_base || !(data.elements?.length >= 1000)) throw new Error(data.remark || 'Incomplete Overpass response');
+      if (data.remark || !data.osm3s?.timestamp_osm_base || !(data.elements?.length >= (previewOnly ? 50 : 1000))) {
+        throw new Error(data.remark || 'Incomplete Overpass response');
+      }
       return { data, endpoint };
     } catch (error) {
       const message = `${endpoint}: ${error.message}${error.cause ? ` (${error.cause.message})` : ''}`;
@@ -140,6 +148,92 @@ function nearest(ways, p) {
   return best;
 }
 
+function projectElements(osm) {
+  return osm.elements.filter(e => e.tags).map(e => {
+    const line = e.geometry?.map(project) ?? [];
+    const outer = e.members?.filter(m => m.role === 'outer').flatMap(m => m.geometry?.map(project) ?? []) ?? [];
+    const footprint = line.length ? line : outer;
+    const point = e.type === 'node' ? project(e) : footprint.length ? centreOf(footprint) : null;
+    return { ...e, line, point };
+  });
+}
+
+function edgeDistance(line, point, closed = false) {
+  const count = closed ? line.length : line.length - 1;
+  let gap = Infinity;
+  for (let i = 0; i < count; i++) gap = Math.min(gap, distance(point, nearestOnSegment(point, line[i], line[(i + 1) % line.length])));
+  return gap;
+}
+
+function openSite(anchor, buildings, layers, courtyard) {
+  const local = buildings.filter(b => distance(b.point, anchor) < 280);
+  const streets = layers.roads.map(ways => ways.map(pairs).filter(way => edgeDistance(way, anchor) < 240));
+  const water = layers.water.map(w => w.rings.map(pairs));
+  let best;
+  for (let dz = -162; dz <= 162; dz += 6) for (let dx = -162; dx <= 162; dx += 6) {
+    const gap = Math.hypot(dx, dz);
+    if (gap > 162) continue;
+    const point = [anchor[0] + dx, anchor[1] + dz];
+    if (water.some(([ring, ...holes]) => (contains(ring, point) && !holes.some(h => contains(h, point))) || edgeDistance(ring, point, true) < 42)) continue;
+    const neighbours = local.map(b => ({
+      b, gap: contains(b.rings[0], point) ? 0 : edgeDistance(b.rings[0], point, true),
+    })).sort((a, b) => a.gap - b.gap);
+    if (courtyard && !neighbours[2]) continue;
+    const limits = streets.map((ways, i) => Math.min(...ways.map(way => edgeDistance(way, point))) - [9, 6, 3][i]);
+    const radius = Math.floor(Math.min(neighbours[0]?.gap - 2 || 0, ...limits, courtyard ? 35 : 33));
+    if (radius < 15) continue;
+    const quadrants = new Set(neighbours.filter(n => n.gap < 65).map(({ b }) =>
+      Number(b.point[0] > point[0]) + 2 * Number(b.point[1] > point[1])));
+    if (courtyard && quadrants.size < 3) continue;
+    const score = radius * 2 - gap * 0.13 + (courtyard ? quadrants.size * 5 : 0);
+    if (!best || score > best.score) best = { point, radius, score };
+  }
+  if (!best) throw new Error('No open space near the budget project anchor');
+  return { point: best.point, radius: best.radius };
+}
+
+function previewLayers(elements, layers, records, source) {
+  const { points } = layers;
+  const buildings = Array.from(records, b => ({ ...b, point: centreOf(b.rings[0]) }));
+  const candidates = elements.filter(e => e.tags.amenity === 'school' && e.point && inBounds(e.point))
+    .sort((a, b) => Number(Boolean(named(b))) - Number(Boolean(named(a))) || Number(a.type === 'node') - Number(b.type === 'node'));
+  const schools = [];
+  for (const e of candidates) {
+    const name = named(e);
+    if (schools.some(s => (name && s.name === name) || distance(s.point, e.point) < 70)) continue;
+    const school = { name, point: e.point.map(Math.round), osm: osmID(e) };
+    const match = buildings.filter(b => distance(b.point, e.point) < 130 && area(b.rings[0]) >= 175)
+      .map(b => ({ b, gap: contains(b.rings[0], e.point) ? 0 : edgeDistance(b.rings[0], e.point, true) }))
+      .sort((a, b) => a.gap - b.gap)[0];
+    if (match?.gap <= 90) school.building = { rings: match.b.rings.map(flat), height: match.b.height };
+    schools.push(school);
+  }
+  const avenues = [0, 2].map(index => elements.filter(e => e.line.length > 1 && e.tags.highway && AVENUES[index][0].test(named(e))));
+  const [akush, gamzatov] = avenues.map(ways => joinWays(ways.flatMap(e => clipLine(e.line, bounds))).map(line => flat(quantize(line, 1))));
+  const stops = elements.filter(e => e.tags.highway === 'bus_stop' && e.point && inBounds(e.point))
+    .filter(e => nearest(avenues[1], e.point)?.distance < 27)
+    .map(e => ({ name: named(e), point: e.point.map(Math.round), osm: osmID(e) }));
+  const crossings = elements.filter(e => e.tags.highway === 'crossing' && e.point && distance(points.b1.point, e.point) < 230)
+    .filter(e => nearest(avenues[0], e.point)?.distance < 18)
+    .map(e => ({ point: e.point.map(Math.round), osm: osmID(e) }));
+  if (schools.length < 6 || !akush.length || !gamzatov.length || stops.length < 3) throw new Error('Insufficient OSM preview data');
+  const sites = { b5: openSite(points.b5.point, buildings, layers, false), b7: openSite(points.b7.point, buildings, layers, true) };
+  return { schools, preview: { source, akush, gamzatov, stops, crossings, sites } };
+}
+
+const previewSource = (osm, endpoint) => ({ endpoint, timestamp: osm.osm3s.timestamp_osm_base });
+
+async function refreshPreviews() {
+  const { data: osm, endpoint } = await fetchOSM(true);
+  const path = new URL('map.json', DEST);
+  const layers = JSON.parse(await readFile(path, 'utf8'));
+  const bytes = await readFile(new URL('buildings.bin', DEST));
+  const records = buildingRecords(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  Object.assign(layers, previewLayers(projectElements(osm), layers, records, previewSource(osm, endpoint)));
+  await writeFile(path, JSON.stringify(layers) + '\n');
+  console.log(`${layers.schools.length} schools, ${layers.preview.stops.length} stops, ${layers.preview.crossings.length} crossings`);
+}
+
 function median(values) {
   return values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
 }
@@ -230,12 +324,13 @@ function landmarks(elements, avenues, lakes, coast, coastWays, elevation) {
   return { points, labels, promenade, city: city.point.map(Math.round) };
 }
 
+if (process.argv.includes('--preview-data')) {
+  await refreshPreviews();
+  process.exit(0);
+}
+
 const [{ data: osm, endpoint }, elevation] = await Promise.all([fetchOSM(), fetchElevation(BBOX)]);
-const elements = osm.elements.filter(e => e.tags).map(e => {
-  const line = e.geometry?.map(project) ?? [];
-  const point = e.type === 'node' ? project(e) : line.length ? centreOf(line) : null;
-  return { ...e, line, point };
-});
+const elements = projectElements(osm);
 
 const coastWays = elements.filter(e => e.tags.natural === 'coastline' && e.line.length >= 2);
 const coastLines = coastWays.map(e => e.line);
@@ -303,6 +398,7 @@ const layers = {
   ...anchors, roads, water,
   coast: coastLines.flatMap(line => clipLine(line, bounds).map(part => quantize(part, 2)).filter(r => r.length > 1).map(flat)),
 };
+Object.assign(layers, previewLayers(elements, layers, buildings, previewSource(osm, endpoint)));
 const files = {
   'meta.json': Buffer.from(JSON.stringify(metadata, null, 2) + '\n'),
   'elevation.bin': dem,

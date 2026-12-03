@@ -988,10 +988,17 @@
   };
   /* Карта переезжает в новый слот после render(), сохраняя камеру и контекст WebGL. */
   const mapPhone = matchMedia("(max-width: 860px)");
+  const budgetMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const budgetMaps = new Map();
   const projectPreviews = {
+    b1: { place: "Проспект Акушинского · школа № 34", title: "Светофор у школы", text: "Зебра и светофоры для перехода через проспект" },
     b2: { place: "Тарки", title: "Вечерний автобус", text: "Предпросмотр вечернего рейса" },
-    b3: { place: "Берег Ак-Гёля", title: "Освещение у Ак-Гёля", text: "Предпросмотр дорожки с фонарями" }
+    b3: { place: "Берег Ак-Гёля", title: "Освещение у Ак-Гёля", text: "Предпросмотр дорожки с фонарями" },
+    b4: { place: "Проспект Расула Гамзатова", title: "Навесы и табло", text: "Остановки с навесами и временем прибытия" },
+    b5: { place: "Редукторный посёлок", title: "Площадка для собак", text: "Огороженная площадка со снарядами и скамейкой" },
+    b6: { place: "Школы Махачкалы", title: "Робототехника", text: "Школьные кружки на карте города" },
+    b7: { place: "Проспект Петра I", title: "Обновление двора", text: "Новое покрытие, игровая площадка и озеленение" },
+    b8: { place: "Берег Каспия", title: "Велодорожка", text: "Веломаршрут вдоль прибрежной улицы" }
   };
   let budgetPreview = null;
   let districtDrawing, districtView;
@@ -1032,13 +1039,9 @@
     const focus = (budgetPreview && fromMap ? $(".budget-preview-back", fromMap) : control?.isConnected && control)
       || $("[data-pick-pb='" + CSS.escape(id) + "']");
     focus?.focus({ preventScroll: true });
-    if (budgetPreview && mapPhone.matches) {
-      $("#budget-map-slot")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-    }
   }
 
   function canUseWebGL() {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
     try {
       const probe = document.createElement("canvas").getContext("webgl2");
       if (!probe) return false;
@@ -1084,15 +1087,16 @@
 
   function closeBudgetPreview(restoreFocus = false) {
     if (!budgetPreview) return;
+    const activeMap = $("#budget-map[data-preview]");
     budgetPreview = null;
     budgetMaps.forEach(syncBudgetPreview);
-    if (restoreFocus) $("#budget-map")?.focus({ preventScroll: true });
+    if (restoreFocus) activeMap?.focus({ preventScroll: true });
   }
 
   function syncBudgetPreview(view) {
     const { frame, scene } = view;
     const id = frame.isConnected ? budgetPreview : null;
-    if (!scene || view.previewId === id) return;
+    if (!view.map || view.previewId === id) return;
     // Keep an asynchronous preview from opening after the resident has moved on.
     const call = ++view.previewCall;
     view.previewId = id;
@@ -1100,48 +1104,37 @@
     const mapWasFocused = frame.contains(document.activeElement);
     $(".budget-preview", frame)?.remove();
     delete frame.dataset.preview;
-    if (!id) {
-      if (wasOpen) {
-        scene.focus?.(null);
-        scene.setPreview?.(null);
-        scene.setView?.(view.overview, { x: 5, y: 2, z: 7 });
-      }
-      return;
-    }
-
-    const info = projectPreviews[id];
-    const caption = document.createElement("div");
-    caption.className = "budget-preview";
-    caption.innerHTML = `<button type="button" class="btn small budget-preview-back">${ic("close")} Общий план</button>
-      <div class="budget-preview-copy" role="status">
-        <p class="budget-preview-place">${esc(info.place)}</p>
-        <p class="budget-preview-title">${esc(info.title)}</p>
-        <p class="budget-preview-text">${esc(info.text)}</p>
-      </div>`;
-    const back = $(".budget-preview-back", caption);
-    back.addEventListener("click", () => closeBudgetPreview(true));
-    frame.append(caption);
-    frame.dataset.preview = id;
-    if (mapWasFocused) back.focus({ preventScroll: true });
-
-    if (!view.map) {
-      scene.focus(id);
-      return;
-    }
     if (wasOpen) scene.setPreview(null);
-    const zoomToLocation = () => {
-      const { x, z } = view.map.places[id], y = view.map.height(x, z);
-      scene.setView({ x: x + 7, y: y + 9, z: z - 7 }, { x, y, z });
-    };
+    if (!id) {
+      if (wasOpen) scene.setView(view.overview, { x: 5, y: 2, z: 7 });
+      return;
+    }
+
     import("../relief/project-preview.js").then(({ createProjectPreview }) => {
       if (view.previewCall !== call || !frame.isConnected || budgetPreview !== id) return;
-      if (!view.effects.has(id)) view.effects.set(id, createProjectPreview(id, view.map, view.mobile));
-      const effect = view.effects.get(id);
-      if (effect) scene.setPreview(effect);
-      else zoomToLocation();
-    }).catch(() => {
-      if (view.previewCall !== call || budgetPreview !== id) return;
-      zoomToLocation();
+      const effect = createProjectPreview(id, view.map, view.mobile);
+      if (!effect) return;
+      scene.setPreview(effect);
+      const info = projectPreviews[id];
+      const caption = document.createElement("div");
+      caption.className = "budget-preview";
+      caption.innerHTML = `<button type="button" class="btn small budget-preview-back">${ic("close")} Общий план</button>
+        <div class="budget-preview-copy" role="status">
+          <p class="budget-preview-place">${esc(info.place)}</p>
+          <p class="budget-preview-title">${esc(info.title)}</p>
+          <p class="budget-preview-text">${esc(info.text)}</p>
+        </div>`;
+      const back = $(".budget-preview-back", caption);
+      back.addEventListener("click", () => closeBudgetPreview(true));
+      frame.append(caption);
+      frame.dataset.preview = id;
+      if (mapWasFocused) back.focus({ preventScroll: true });
+      if (view.mobile) frame.parentElement.scrollIntoView({ block: "start", behavior: budgetMotion.matches ? "instant" : "smooth" });
+    }).catch(error => {
+      if (view.previewCall !== call || !frame.isConnected) return;
+      console.error("Не удалось открыть предпросмотр проекта", error);
+      scene.setPreview(null);
+      scene.setView(view.overview, { x: 5, y: 2, z: 7 });
     });
   }
 
@@ -1168,14 +1161,16 @@
       frame.id = "budget-map";
       frame.tabIndex = -1;
       const overview = mobile ? { x: 129, y: 121, z: -30 } : { x: 114, y: 104, z: -59 };
-      view = { frame, scene: null, map: null, mobile, overview, previewId: null, previewCall: 0, effects: new Map() };
+      view = { frame, scene: null, map: null, mobile, overview, previewId: null, previewCall: 0 };
       budgetMaps.set(mobile, view);
       void loadBudgetMap(view, mobile);
     }
     if (view.frame.parentElement !== slot) slot.replaceChildren(view.frame);
+    for (const other of budgetMaps.values()) if (other !== view) syncBudgetPreview(other);
     syncBudgetMap(view);
   }
   mapPhone.addEventListener("change", mountBudgetMap);
+  budgetMotion.addEventListener("change", () => budgetMaps.forEach(view => view.scene?.kick?.()));
 
   binders.budget = () => {
     mountBudgetMap();

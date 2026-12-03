@@ -288,16 +288,20 @@ export function createRelief(host, opts = {}) {
     kick();
   }
   function setPreview(effect) {
-    if (preview) scene.remove(preview.group);
+    if (preview) {
+      scene.remove(preview.group);
+      preview.dispose();
+    }
     preview = effect;
     previewTime = 0;
     labelLayer.hidden = Boolean(effect);
     for (const { g } of beacons) g.visible = !effect;
     if (effect) {
-      effect.update(reduced() ? 4 : 0);
+      const rm = reduced();
+      effect.update(rm ? 4 : 0, effect.night || themeName === 'dark', !rm);
       scene.add(effect.group);
       yawT = pitchT = 0;
-      setView(effect.position, effect.target);
+      setView(effect.position, effect.target, false, effect.shift);
     }
     kick();
   }
@@ -373,7 +377,7 @@ export function createRelief(host, opts = {}) {
     const promTarget = preview ? 0 : promOn;
     promMaterial.opacity += (promTarget - promMaterial.opacity) * k; if (Math.abs(promTarget - promMaterial.opacity) > 0.01) busy = true;
 
-    const newEvening = preview?.night ? 1 : 0;
+    const newEvening = preview?.night ? 0.78 : 0;
     if (evening !== newEvening) {
       evening += (newEvening - evening) * k;
       if (Math.abs(newEvening - evening) < 0.01) evening = newEvening;
@@ -382,7 +386,8 @@ export function createRelief(host, opts = {}) {
     }
     if (preview) {
       previewTime = rm ? 4 : previewTime + dt;
-      busy = preview.update(previewTime) || busy;
+      const moving = preview.update(previewTime, preview.night || themeName === 'dark', !rm);
+      busy ||= !rm && moving;
     }
 
     for (const b of beacons) {

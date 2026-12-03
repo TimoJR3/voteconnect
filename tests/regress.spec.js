@@ -146,7 +146,12 @@ test.describe("Регрессии", () => {
   test("REG-11 На телефоне мини-карта ведёт в бюджет, SVG-маяки работают", async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(() => {
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        return kind.startsWith("webgl") ? null : getContext.call(this, kind, ...args);
+      };
+    });
     await demo(page, "#/feed");
     await expect(page.locator("#main .page-head .sub")).toHaveText("Махачкала, Республика Дагестан · демо");
     await expect(page.locator("#district-map .fb-pin")).toHaveCount(8, { timeout: 10000 });

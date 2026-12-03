@@ -47,6 +47,7 @@ test("Кнопка проекта и маяк на WebGL-карте обновл
 
   const scene = page.locator("#budget-map[data-relief-source=osm]");
   await expect(scene.locator("canvas")).toBeVisible();
+  await scene.getByRole("button", { name: "Общий план" }).click();
   const pin = scene.locator(".tag.is-on").first();
   await expect(pin).toBeVisible();
   const id = await pin.getAttribute("data-id");
@@ -73,18 +74,74 @@ test("Выбор освещения Ак-Гёля запускает предп�
   await expect(page.locator("[data-pick-pb=b3]")).toHaveAttribute("aria-pressed", "true");
 });
 
-test("При сокращённом движении проект автобуса показывает крупный план на SVG", async ({ page }) => {
+test("При сокращённом движении остаётся статичный 3D-предпросмотр", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app.html?demo=1#/budget");
+  const map = page.locator("#budget-map[data-relief-source=osm]");
+  await expect(map.locator("canvas")).toBeVisible();
+  await page.locator("[data-pick-pb=b2]").click();
+  await expect(map).toHaveAttribute("data-preview", "b2");
+  await expect(map.locator(".relief-labels")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(map).not.toHaveAttribute("data-preview", "b2");
+  await expect(page.locator("#pbMeter .purse-value")).toHaveText("11,6");
+});
+
+test("Без WebGL карта SVG и голосование работают без предпросмотра", async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+      return kind.startsWith("webgl") ? null : getContext.call(this, kind, ...args);
+    };
+  });
   await page.goto("/app.html?demo=1#/budget");
   const map = page.locator("#budget-map[data-relief-source=svg]");
   const svg = map.locator(".budget-svg > svg");
   await expect(svg).toBeVisible();
   const overview = await svg.getAttribute("viewBox");
   await page.locator("[data-pick-pb=b2]").click();
-  await expect(map).toHaveAttribute("data-preview", "b2");
-  await expect(svg).not.toHaveAttribute("viewBox", overview);
-  await expect(map.locator("canvas")).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await expect(map.locator(".budget-preview")).toHaveCount(0);
   await expect(svg).toHaveAttribute("viewBox", overview);
   await expect(page.locator("#pbMeter .purse-value")).toHaveText("11,6");
+});
+
+test("Все проекты имеют 3D-предпросмотр на данных OpenStreetMap", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+  await page.goto("/app.html?demo=1#/budget");
+  const map = page.locator("#budget-map[data-relief-source=osm]");
+  await expect(map.locator("canvas")).toBeVisible();
+  const projects = await page.evaluate(async () => {
+    const [{ createProjectPreview }, { loadTerrain }] = await Promise.all([
+      import("/assets/relief/project-preview.js"), import("/assets/relief/terrain.js")
+    ]);
+    const maps = await Promise.all([loadTerrain(false), loadTerrain(true)]);
+    return window.VC_DATA.budget.projects.map(({ id }) => ({
+      id,
+      meshes: maps.map((terrain, i) => {
+        const effect = createProjectPreview(id, terrain, i === 1);
+        if (!effect) return 0;
+        effect.update(4, true, false);
+        let count = 0;
+        effect.group.traverse(object => { if (object.isMesh) count++; });
+        effect.dispose();
+        return count;
+      })
+    }));
+  });
+  for (const { id, meshes } of projects) {
+    for (const count of meshes) {
+      expect(count, id).toBeGreaterThan(0);
+      expect(count, id).toBeLessThanOrEqual(300);
+    }
+    const row = page.locator(`[data-pick-pb=${id}]`);
+    await row.click();
+    await expect(map).toHaveAttribute("data-preview", id);
+    await expect(map.locator(".relief-labels")).toBeHidden();
+    await map.getByRole("button", { name: "Общий план" }).click();
+    await expect(map.locator(".relief-labels")).not.toBeHidden();
+    await row.click();
+  }
+  expect(errors).toEqual([]);
 });
